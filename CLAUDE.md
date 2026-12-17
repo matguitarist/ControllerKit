@@ -14,4 +14,4 @@ Shared rules for how every project is laid out and named:
 - Every string has its French in `Resources/Localizable.xcstrings`, checked by a test.
 - Check: `swift build && swift test` with no warnings. Check a real controller with `swift run controller-probe`.
   Bug fixes go in `docs/FIXLOG.md`.
-- Local for now: no GitHub repo and no release yet. Minish Cap Launcher Plus uses it by path.
+- Repo: matguitarist/ControllerKit. Release: tag X.Y.Z and `gh release create`; apps take it `from:` a tag.
