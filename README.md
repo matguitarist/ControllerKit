@@ -10,7 +10,8 @@ Game controllers in my Mac apps: which one is connected, what its buttons are ca
 - **ControllerIcons**: 67 pictures (256 px HEIC with transparency, about 600 KB in all), and an SF Symbol for every
   button (`button.symbol(on:)`) when there's no picture.
 - **ControllerMonitor**: the connected controllers and the one in use, observable. `init(sample:)` for previews.
-  Between `startWatchingPresses()` and `stopWatchingPresses()`, `pressed` has the buttons held down.
+  Between `startWatchingPresses()` and `stopWatchingPresses()`, `pressed` has the buttons held down and
+  `leftStick` the directions the stick is pushed.
 - **ControllerKitUI** (a second library): `ControllerButtonIcon` and `ControllerButtonLabel`.
 - **controller-probe**: `swift run controller-probe` prints what macOS says about a controller and each press.
 

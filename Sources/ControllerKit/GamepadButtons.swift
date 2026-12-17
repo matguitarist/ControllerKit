@@ -6,6 +6,17 @@ extension ControllerButton {
         Set(inputs(of: controller).filter { $0.input.isPressed }.map(\.button))
     }
 
+    /// A stick's position (-1 to 1, up and right positive) as d-pad directions: two on a diagonal.
+    /// The threshold is gbarecomp's dead zone, so a screen and the game agree.
+    public static func directions(x: Float, y: Float, threshold: Float = 0.3) -> Set<ControllerButton> {
+        var held: Set<ControllerButton> = []
+        if y >= threshold { held.insert(.dpadUp) }
+        if y <= -threshold { held.insert(.dpadDown) }
+        if x <= -threshold { held.insert(.dpadLeft) }
+        if x >= threshold { held.insert(.dpadRight) }
+        return held
+    }
+
     /// Every button `controller` has, with GameController's input for it.
     public static func inputs(of controller: GCController) -> [(button: ControllerButton, input: GCControllerButtonInput)] {
         guard let pad = controller.extendedGamepad else { return [] }

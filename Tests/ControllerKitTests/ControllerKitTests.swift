@@ -114,6 +114,12 @@ struct ControllerIconsTests {
 }
 
 struct GamepadButtonTests {
+    @Test func aStickReadsAsDirections() {
+        #expect(ControllerButton.directions(x: 0.1, y: -0.1).isEmpty)
+        #expect(ControllerButton.directions(x: 0, y: 1) == [.dpadUp])
+        #expect(ControllerButton.directions(x: -0.7, y: -0.7) == [.dpadLeft, .dpadDown])
+    }
+
     @Test func nintendosFaceButtonsGoByTheirLetter() {
         #expect(ControllerButton.face(symbol: "a.circle", place: .bottom, on: .nintendo) == .right)
         #expect(ControllerButton.face(symbol: "a.circle", place: .right, on: .nintendo) == .right)

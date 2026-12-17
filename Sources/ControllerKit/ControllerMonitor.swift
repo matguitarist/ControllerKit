@@ -25,6 +25,9 @@ public final class ControllerMonitor {
     /// The buttons held down now, on any controller; empty unless `startWatchingPresses()` was called.
     public private(set) var pressed: Set<ControllerButton> = []
 
+    /// Where the left stick is pushed, as d-pad directions, kept like `pressed`.
+    public private(set) var leftStick: Set<ControllerButton> = []
+
     @ObservationIgnored private var watchesPresses = false
 
     @ObservationIgnored private var observers: ObserverBag?
@@ -36,10 +39,11 @@ public final class ControllerMonitor {
     }
 
     /// Made-up controllers, for previews, snapshots and tests.
-    public init(sample: [ConnectedController], pressed: Set<ControllerButton> = []) {
+    public init(sample: [ConnectedController], pressed: Set<ControllerButton> = [], leftStick: Set<ControllerButton> = []) {
         controllers = sample
         current = sample.first
         self.pressed = pressed
+        self.leftStick = leftStick
         isSample = true
     }
 
@@ -59,6 +63,7 @@ public final class ControllerMonitor {
         watchesPresses = false
         for pad in GCController.controllers() { pad.extendedGamepad?.valueChangedHandler = nil }
         pressed = []
+        leftStick = []
     }
 
     private func refresh() {
@@ -77,9 +82,16 @@ public final class ControllerMonitor {
     }
 
     private func readPresses() {
-        let now = GCController.controllers().reduce(into: Set<ControllerButton>()) { $0.formUnion(ControllerButton.pressed(on: $1)) }
+        var buttons: Set<ControllerButton> = [], stick: Set<ControllerButton> = []
+        for controller in GCController.controllers() {
+            buttons.formUnion(ControllerButton.pressed(on: controller))
+            if let axes = controller.extendedGamepad?.leftThumbstick {
+                stick.formUnion(ControllerButton.directions(x: axes.xAxis.value, y: axes.yAxis.value))
+            }
+        }
         // Sticks call this all the time: only a change redraws.
-        if now != pressed { pressed = now }
+        if buttons != pressed { pressed = buttons }
+        if stick != leftStick { leftStick = stick }
     }
 
     private static func describe(_ pad: GCController) -> ConnectedController {
