@@ -1,0 +1,65 @@
+import Foundation
+import GameController
+import Observation
+
+/// One connected controller, as macOS describes it.
+public struct ConnectedController: Sendable, Hashable {
+    /// What it calls itself ("DualSense Wireless Controller"); nil when it doesn't say.
+    public var name: String?
+    public var category: String?
+
+    public init(name: String?, category: String? = nil) {
+        self.name = name
+        self.category = category
+    }
+
+    public var family: ControllerFamily { .detect(name: name, category: category) }
+}
+
+/// The connected controllers, kept current as they connect, disconnect and take turns.
+@MainActor @Observable
+public final class ControllerMonitor {
+    public private(set) var controllers: [ConnectedController] = []
+    /// The one used last, or the first one; nil without any.
+    public private(set) var current: ConnectedController?
+
+    @ObservationIgnored private var observers: ObserverBag?
+
+    public init() {
+        refresh()
+        observers = ObserverBag([.GCControllerDidConnect, .GCControllerDidDisconnect, .GCControllerDidBecomeCurrent,
+                                 .GCControllerDidStopBeingCurrent]) { [weak self] in self?.refresh() }
+    }
+
+    /// Made-up controllers, for previews, snapshots and tests.
+    public init(sample: [ConnectedController]) {
+        controllers = sample
+        current = sample.first
+    }
+
+    private func refresh() {
+        // A Siri Remote or a keyboard profile isn't a pad.
+        let pads = GCController.controllers().filter { $0.extendedGamepad != nil }
+        controllers = pads.map(Self.describe)
+        current = (pads.first { $0 === GCController.current } ?? pads.first).map(Self.describe)
+    }
+
+    private static func describe(_ pad: GCController) -> ConnectedController {
+        ConnectedController(name: pad.vendorName, category: pad.productCategory)
+    }
+}
+
+/// Stops observing when the monitor goes away.
+private final class ObserverBag: @unchecked Sendable {
+    private let tokens: [NSObjectProtocol]
+
+    init(_ names: [Notification.Name], _ action: @escaping @MainActor @Sendable () -> Void) {
+        tokens = names.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { action() }
+            }
+        }
+    }
+
+    deinit { tokens.forEach(NotificationCenter.default.removeObserver) }
+}

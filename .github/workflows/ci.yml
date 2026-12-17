@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - name: Swift version
+        run: swift --version
+      - name: Check the scripts
+        run: for f in tools/*.sh; do zsh -n "$f"; done
+      - name: Build
+        run: swift build
+      - name: Tests
+        run: swift test
