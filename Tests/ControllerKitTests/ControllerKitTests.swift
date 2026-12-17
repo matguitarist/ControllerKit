@@ -295,6 +295,16 @@ struct SeveralControllersTests {
         #expect(ControllerIcons.pixels(for: .home, on: .xbox, side: 16) == nil)
     }
 
+    @Test func onADarkBackgroundTheBlackBodyIsLightenedAndTheCornersStayClear() throws {
+        let plain = try #require(ControllerIcons.pixels(for: .bottom, on: .xbox, side: 32))
+        let dark = try #require(ControllerIcons.pixels(for: .bottom, on: .xbox, side: 32, onDark: true))
+        // Just inside the left edge of the button's black body, away from the letter.
+        let body = 16 * 32 + 6
+        func red(_ pixel: UInt32) -> UInt32 { (pixel >> 16) & 0xFF }
+        #expect(red(dark[body]) >= red(plain[body]) + 40, "\(red(plain[body])) to \(red(dark[body]))")
+        #expect(dark[0] == 0 && dark[0] == plain[0])
+    }
+
     @Test func keysShowTheMacsSymbols() {
         #expect(KeyCap.label(for: "Left GUI") == "⌘" && KeyCap.label(for: "F5") == "F5" && KeyCap.label(for: "Keypad 7") == "7")
     }

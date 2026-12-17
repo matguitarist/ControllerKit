@@ -20,20 +20,25 @@ public enum ControllerIcons {
 
     /// The picture centered in a square of `side` pixels, so a column of them lines up. Its pixels are
     /// premultiplied ARGB, as `pixels` gives them.
-    public static func image(for button: ControllerButton, on family: ControllerFamily, side: Int) -> CGImage? {
-        draw(button, on: family, side: side)?.makeImage()
+    /// - Parameter onDark: lightens the button for a dark background, where its black body would vanish and only
+    ///   its thin white edge show.
+    public static func image(for button: ControllerButton, on family: ControllerFamily, side: Int, onDark: Bool = false) -> CGImage? {
+        draw(button, on: family, side: side, onDark: onDark)?.makeImage()
     }
+
+    /// What black becomes on a dark background.
+    private static let darkLift = CGColor(srgbRed: 0.28, green: 0.28, blue: 0.28, alpha: 1)
 
     /// The same as raw pixels, for a game's own drawing: `side` × `side`, row by row from the top, each a
     /// premultiplied 0xAARRGGBB (SDL_PIXELFORMAT_ARGB8888 with a premultiplied blend mode).
-    public static func pixels(for button: ControllerButton, on family: ControllerFamily, side: Int) -> [UInt32]? {
-        guard let context = draw(button, on: family, side: side), let data = context.data else { return nil }
+    public static func pixels(for button: ControllerButton, on family: ControllerFamily, side: Int, onDark: Bool = false) -> [UInt32]? {
+        guard let context = draw(button, on: family, side: side, onDark: onDark), let data = context.data else { return nil }
         let row = context.bytesPerRow / MemoryLayout<UInt32>.size
         let all = data.assumingMemoryBound(to: UInt32.self)
         return (0..<side).flatMap { y in (0..<side).map { x in all[y * row + x] } }
     }
 
-    private static func draw(_ button: ControllerButton, on family: ControllerFamily, side: Int) -> CGContext? {
+    private static func draw(_ button: ControllerButton, on family: ControllerFamily, side: Int, onDark: Bool) -> CGContext? {
         guard side > 0, let picture = image(for: button, on: family),
               let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -41,9 +46,21 @@ public enum ControllerIcons {
         else { return nil }
         let scale = CGFloat(side) / CGFloat(max(picture.width, picture.height))
         let size = CGSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)
+        let frame = CGRect(x: (CGFloat(side) - size.width) / 2, y: (CGFloat(side) - size.height) / 2,
+                           width: size.width, height: size.height)
         context.interpolationQuality = .high
-        context.draw(picture, in: CGRect(x: (CGFloat(side) - size.width) / 2, y: (CGFloat(side) - size.height) / 2,
-                                         width: size.width, height: size.height))
+        context.draw(picture, in: frame)
+        if onDark {
+            // Screens the button with a gray: black becomes that gray, white stays white and the shading
+            // in between keeps its steps, so the black body stands out from a dark background. Then cuts it back
+            // to the button's shape.
+            context.setBlendMode(.screen)
+            context.setFillColor(darkLift)
+            context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+            context.setBlendMode(.destinationIn)
+            context.draw(picture, in: frame)
+            context.setBlendMode(.normal)
+        }
         return context
     }
 
