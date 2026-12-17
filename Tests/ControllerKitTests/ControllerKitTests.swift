@@ -257,6 +257,25 @@ struct SeveralControllersTests {
         let copy = try JSONDecoder().decode(PerController<String>.self, from: JSONEncoder().encode(mapping))
         #expect(copy == mapping && copy.lastUsedValue == "own")
         #expect(copy[ConnectedController(name: "Stadia Controller")] == "own")
+
+        let file = FileManager.default.temporaryDirectory.appending(path: "PerController-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(PerController<String>.load(from: file) == nil)
+        try mapping.save(to: file)
+        #expect(PerController<String>.load(from: file) == mapping)
+    }
+
+    @MainActor @Test func anAppKeepsItsIconsAndSnapshotsAskForControllers() throws {
+        let name = "ControllerKitTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let environment = ["APP_SNAPSHOT": "/tmp/x", "APP_SNAPSHOT_CONTROLLER": "Pro Controller;Stadia Controller", "APP_SNAPSHOT_PRESSED": "right,l1"]
+        let monitor = ControllerMonitor.forApp(defaults: defaults, environment: environment)
+        #expect(monitor.controllers.count == 2 && monitor.current?.family == .nintendo && monitor.pressed == [.right, .l1])
+        #expect(monitor.chosenIcons == nil)
+        monitor.chosenIcons = .playStation
+        #expect(ControllerMonitor.forApp(defaults: defaults, environment: environment).iconFamily == .playStation)
+        #expect(ControllerMonitor.forApp(defaults: nil, environment: environment).chosenIcons == nil)
     }
 
     @Test func assigningTradesButtons() {

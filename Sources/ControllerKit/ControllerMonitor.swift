@@ -11,7 +11,11 @@ public final class ControllerMonitor {
     private var held: [UUID: Held] = [:]
 
     /// The icons to show whatever the controller says it is, for one that passes for another; nil follows it.
-    public var chosenIcons: ControllerFamily?
+    public var chosenIcons: ControllerFamily? {
+        didSet { defaults?.set(chosenIcons?.rawValue, forKey: Self.iconsKey) }
+    }
+    @ObservationIgnored private var defaults: UserDefaults?
+    private static let iconsKey = "controllerIcons"
 
     @ObservationIgnored private var pads: [(id: UUID, pad: GCController)] = []
     @ObservationIgnored private var slots = PlayerSlots(count: 0)
@@ -42,6 +46,25 @@ public final class ControllerMonitor {
         controllers = sample
         currentID = sample.first?.id
         if let currentID { held[currentID] = Held(buttons: pressed, stick: leftStick) }
+    }
+
+    /// An app's monitor. The chosen icons are kept in `defaults`; pass nil in a test run. A snapshot run (AppTestKit's
+    /// APP_SNAPSHOT) can ask for made-up controllers, the first in use, with buttons held down on it:
+    /// APP_SNAPSHOT_CONTROLLER="Pro Controller;Stadia Controller" APP_SNAPSHOT_PRESSED=right,l1.
+    public static func forApp(defaults: UserDefaults?, environment: [String: String] = ProcessInfo.processInfo.environment) -> ControllerMonitor {
+        let monitor: ControllerMonitor
+        if environment["APP_SNAPSHOT"] != nil, let names = environment["APP_SNAPSHOT_CONTROLLER"] {
+            let pressed = (environment["APP_SNAPSHOT_PRESSED"] ?? "").split(separator: ",").compactMap { ControllerButton(rawValue: String($0)) }
+            let levels = [0.76, 0.12]
+            monitor = ControllerMonitor(sample: names.split(separator: ";").enumerated().map { index, name in
+                ConnectedController(name: String(name), battery: ControllerBattery(level: levels[index % levels.count]))
+            }, pressed: Set(pressed))
+        } else {
+            monitor = ControllerMonitor()
+        }
+        monitor.chosenIcons = defaults?.string(forKey: iconsKey).flatMap(ControllerFamily.init)
+        monitor.defaults = defaults
+        return monitor
     }
 
     // MARK: The one in use

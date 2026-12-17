@@ -27,6 +27,17 @@ public struct PerController<Value: Codable & Equatable & Sendable>: Codable, Equ
 
     /// The value for the controller `use` was last called with.
     public var lastUsedValue: Value { lastUsed.flatMap { own[$0] } ?? shared }
+
+    /// The choices saved in a JSON file, or nil without one that can be read.
+    public static func load(from file: URL) -> PerController? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(PerController.self, from: $0) }
+    }
+
+    public func save(to file: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(self).write(to: file, options: .atomic)
+    }
 }
 
 extension Dictionary where Value: Equatable {
