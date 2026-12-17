@@ -15,7 +15,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "ControllerKit", resources: [.process("Resources"), .copy("Icons")]),
-        .target(name: "ControllerKitUI", dependencies: ["ControllerKit"]),
+        .target(name: "ControllerKitUI", dependencies: ["ControllerKit"], resources: [.process("Resources")]),
         .executableTarget(name: "controller-probe", dependencies: ["ControllerKit"]),
         .testTarget(name: "ControllerKitTests", dependencies: ["ControllerKit", "ControllerKitUI"]),
     ]

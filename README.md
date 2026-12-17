@@ -9,10 +9,22 @@ Game controllers in my Mac apps: which one is connected, what its buttons are ca
   Button") without a family. English and French.
 - **ControllerIcons**: 67 pictures (256 px HEIC with transparency, about 600 KB in all), and an SF Symbol for every
   button (`button.symbol(on:)`) when there's no picture.
-- **ControllerMonitor**: the connected controllers and the one in use, observable. `init(sample:)` for previews.
-  Between `startWatchingPresses()` and `stopWatchingPresses()`, `pressed` has the buttons held down and
-  `leftStick` the directions the stick is pushed.
-- **ControllerKitUI** (a second library): `ControllerButtonIcon` and `ControllerButtonLabel`.
+- **ControllerMonitor**: the connected controllers, with their batteries, and the one used last, observable. One per
+  app. `init(sample:)` for previews and tests.
+  - Between `startWatchingPresses()` and `stopWatchingPresses()`: `pressed` and `leftStick` for the controller in
+    use, `pressed(on:)` for any. `listen(_:_:)` hears each new press.
+  - `assignPlayers(2)` numbers the controllers in the order they connect and lights their player lights;
+    `setPlayer(_:for:)` trades places. This is the app's own numbering: a game or an emulator has its own, so an app
+    that starts one must pass the order on.
+  - `chosenIcons` shows another family's icons, for a controller that passes for another. Use `iconFamily` for names
+    and icons, `layoutFamily` to read SDL's names.
+- **PerController**: a value for each controller model, with a shared one for the rest, Codable. `trade(_:to:)` on a
+  dictionary assigns a button and gives the old one to whoever had it.
+- **For a game's own drawing**: `ControllerIcons.pixels(for:on:side:)` gives an icon at an exact size, as
+  premultiplied 0xAARRGGBB.
+- **ControllerKitUI** (a second library): `ControllerButtonIcon` and `ControllerButtonLabel`;
+  `ControllerButtonPicker` (click it and press a button, or use its menu); `ConnectedControllersList` (name, battery,
+  player); `ControllerIconsPicker`; `pressedHighlight(_:accent:)`; `KeyCap`, a Mac key drawn to match the icons.
 - **controller-probe**: `swift run controller-probe` prints what macOS says about a controller and each press.
 
 ```swift
@@ -35,7 +47,8 @@ Xbox has B. `init(sdlSource:on:)` follows that. Pass `byLabel: false` for a prog
 ## Icons
 
 From [Universal Dynamic Input](https://github.com/Venomalia/UniversalDynamicInput) by Venomalia, released under CC0 1.0,
-at commit 72e77b5. The DualSense's Create and Options are our own drawings in the same style. The logo buttons (Xbox,
+at commit 72e77b5. Xbox's LB and RB are its flat set's, with a white edge, because the default
+ones can't be read at 18 points. The DualSense's Create and Options are our own drawings in the same style. The logo buttons (Xbox,
 PS, Stadia) are trademarks and aren't included. `tools/import-icons.sh <checkout>` makes them again.
 
 Please credit Venomalia in your app's About: `ControllerIcons.creditName`, `creditURL` and `creditLicense`.

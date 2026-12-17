@@ -150,23 +150,133 @@ struct TranslationTests {
     /// Words spelled the same in both languages.
     private let same: Set<String> = ["Menu", "Plus", "Triangle"]
 
-    // Reads the catalog itself: Swift 6.3 on the CI runner copies the .xcstrings as it is, with no fr.lproj.
-    @Test func everyStringHasFrench() throws {
+    // Reads the catalogs themselves: Swift 6.3 on the CI runner copies the .xcstrings as they are, with no fr.lproj.
+    @Test(arguments: [("ControllerKit", 20), ("ControllerKitUI", 9)])
+    func everyStringHasFrench(target: String, atLeast: Int) throws {
         let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appending(path: "Sources/ControllerKit")
+            .deletingLastPathComponent().appending(path: "Sources/\(target)")
         let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: sources.appending(path: "Resources/Localizable.xcstrings"))) as? [String: Any]
         let strings = try #require(catalog?["strings"] as? [String: [String: Any]])
-        let pattern = try Regex(#"String\(localized: "((?:[^"\\]|\\.)*)",\s*bundle: \.module"#)
+        let pattern = try Regex(#"(?:String\(localized: |Text\()"((?:[^"\\]|\\.)*)",\s*bundle: \.module"#)
         var used: Set<String> = []
         for name in try FileManager.default.contentsOfDirectory(atPath: sources.path) where name.hasSuffix(".swift") {
             let text = try String(contentsOf: sources.appending(path: name), encoding: .utf8)
-            for match in text.matches(of: pattern) { used.insert(String(try #require(match.output[1].substring))) }
+            for match in text.matches(of: pattern) {
+                // Every value put in a string here is a whole number.
+                used.insert(String(try #require(match.output[1].substring)).replacing(/\\\([^)]*\)/, with: "%lld"))
+            }
         }
-        #expect(used.count >= 20, "found only \(used.count) strings: the pattern no longer matches")
+        #expect(used.count >= atLeast, "found only \(used.count) strings: the pattern no longer matches")
         for key in used {
             let french = (strings[key]?["localizations"] as? [String: Any])?["fr"] as? [String: Any]
             let value = (french?["stringUnit"] as? [String: Any])?["value"] as? String ?? ""
             #expect(!value.isEmpty && (value != key || same.contains(key)), "no French for: \(key)")
         }
+    }
+}
+
+struct SeveralControllersTests {
+    private let stadia = ConnectedController(name: "Stadia Controller"), pro = ConnectedController(name: "Pro Controller")
+
+    @MainActor @Test func pressesFollowTheControllerUsedLast() {
+        let monitor = ControllerMonitor(sample: [stadia, pro])
+        monitor.setSamplePresses([.right], on: stadia)
+        #expect(monitor.current?.id == stadia.id && monitor.pressed == [.right])
+        monitor.setSamplePresses([.bottom], on: pro)
+        #expect(monitor.current?.id == pro.id && monitor.pressed == [.bottom])
+        #expect(monitor.pressed(on: stadia) == [.right])
+        // Letting go isn't using it.
+        monitor.setSamplePresses([], on: stadia)
+        #expect(monitor.current?.id == pro.id)
+    }
+
+    @MainActor @Test func onlyNewPressesAreHeardByTheLastListener() {
+        let monitor = ControllerMonitor(sample: [stadia])
+        var heard: [ControllerButton] = [], other: [ControllerButton] = []
+        monitor.setSamplePresses([.l1], on: stadia)
+        monitor.listen("first") { button, _ in other.append(button) }
+        monitor.listen("second") { button, _ in heard.append(button) }
+        monitor.stopListening("first")
+        monitor.setSamplePresses([.l1, .top], on: stadia)
+        #expect(heard == [.top] && other.isEmpty)
+        monitor.stopListening("second")
+        monitor.setSamplePresses([.bottom], on: stadia)
+        #expect(heard == [.top])
+    }
+
+    @MainActor @Test func chosenIconsChangeTheLookNotTheLayout() {
+        let monitor = ControllerMonitor(sample: [ConnectedController(name: "Xbox Wireless Controller")])
+        monitor.chosenIcons = .nintendo
+        #expect(monitor.iconFamily == .nintendo && monitor.layoutFamily == .xbox)
+        monitor.chosenIcons = nil
+        #expect(monitor.iconFamily == .xbox)
+    }
+
+    @MainActor @Test func playersAreSeatedInOrderAndTradePlaces() {
+        let extra = ConnectedController(name: "Third")
+        let monitor = ControllerMonitor(sample: [stadia, pro, extra])
+        #expect(monitor.controllers.allSatisfy { $0.player == nil })
+        monitor.assignPlayers(2)
+        #expect(monitor.controllers.map(\.player) == [1, 2, nil])
+        monitor.setPlayer(1, for: pro)
+        #expect(monitor.controller(forPlayer: 1)?.id == pro.id && monitor.controller(forPlayer: 2)?.id == stadia.id)
+        monitor.setPlayer(2, for: extra)
+        #expect(monitor.controllers.map(\.player) == [nil, 1, 2])
+    }
+
+    @Test func aPlayerKeepsTheirPlaceWhenAnotherDropsOut() {
+        let (a, b, c) = (UUID(), UUID(), UUID())
+        var slots = PlayerSlots(count: 2)
+        slots.update(connected: [a, b, c])
+        slots.update(connected: [b, c])
+        #expect(slots.player(of: b) == 2 && slots.player(of: c) == 1)
+        slots.move(b, to: 5)
+        #expect(slots.player(of: b) == 2)
+    }
+
+    @Test func batteriesReadAsTheyAre() {
+        #expect(ControllerBattery(level: 0, state: .unknown) == nil)
+        #expect(ControllerBattery(level: 0.1, state: .discharging)?.isLow == true)
+        #expect(ControllerBattery(level: 0.1, state: .charging)?.isLow == false)
+        for level in stride(from: 0.0, through: 1, by: 0.1) {
+            for charging in [true, false] {
+                let symbol = ControllerBattery(level: level, isCharging: charging).symbol
+                #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "no SF Symbol \(symbol)")
+            }
+        }
+    }
+
+    @Test func aChoiceIsKeptPerModel() throws {
+        var mapping = PerController(shared: "shared")
+        #expect(mapping[stadia] == "shared" && !mapping.hasOwn(stadia))
+        mapping[stadia] = "own"
+        mapping[nil] = "new"
+        #expect(mapping[stadia] == "own" && mapping[pro] == "new" && mapping.lastUsedValue == "new")
+        mapping.use(stadia)
+        mapping.use(nil)
+        let copy = try JSONDecoder().decode(PerController<String>.self, from: JSONEncoder().encode(mapping))
+        #expect(copy == mapping && copy.lastUsedValue == "own")
+        #expect(copy[ConnectedController(name: "Stadia Controller")] == "own")
+    }
+
+    @Test func assigningTradesButtons() {
+        var keys = ["a": "bottom", "b": "right", "l": "none", "r": "none"]
+        keys.trade("right", to: "a", unassigned: "none")
+        #expect(keys == ["a": "right", "b": "bottom", "l": "none", "r": "none"])
+        keys.trade("none", to: "a", unassigned: "none")
+        #expect(keys == ["a": "none", "b": "bottom", "l": "none", "r": "none"])
+        keys.trade("bottom", to: "l", unassigned: "none")
+        #expect(keys["b"] == "none" && keys["l"] == "bottom")
+    }
+
+    @Test func pixelsAreASquareForAGame() throws {
+        let pixels = try #require(ControllerIcons.pixels(for: .right, on: .xbox, side: 16))
+        #expect(pixels.count == 256 && pixels[0] >> 24 == 0 && pixels[8 * 16 + 8] >> 24 == 255)
+        #expect(ControllerIcons.pixels(for: .right, on: .xbox, side: 0) == nil)
+        #expect(ControllerIcons.pixels(for: .home, on: .xbox, side: 16) == nil)
+    }
+
+    @Test func keysShowTheMacsSymbols() {
+        #expect(KeyCap.label(for: "Left GUI") == "⌘" && KeyCap.label(for: "F5") == "F5" && KeyCap.label(for: "Keypad 7") == "7")
     }
 }

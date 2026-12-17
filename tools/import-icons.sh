@@ -25,6 +25,12 @@ family() {  # family <name> <device> <button=file>...
 rm -rf "$out"
 family xbox "XBOX ONE" "bottom=Button A" "right=Button B" "left=Button X" "top=Button Y" "l1=Shoulder L" "r1=Shoulder R" \
   "l2=Trigger L" "r2=Trigger R" "l3=Thumb L" "r3=Thumb R" select=Back start=Start
+# The default LB and RB are too thin to read at 18 points: the flat ones, with the white edge the others have.
+for pair in "l1=Shoulder L" "r1=Shoulder R"; do
+  magick "$from/XBOX ONE/Flat/${pair#*=}.png" -background none -gravity center -extent 272x272 \
+    \( +clone -alpha extract -threshold 50% -morphology Dilate Disk:6 -background white -alpha shape \) +swap -composite "$tmp/flat.png"
+  save "$tmp/flat.png" xbox ${pair%%=*}
+done
 family playStation DualShock4 bottom=Cross right=Circle left=Square top=Triangle l1=L1 r1=R1 l2=L2 r2=R2 l3=L3 r3=R3 \
   select=Share start=Options
 family nintendo "Switch_Pro Controller" "bottom=Button B" "right=Button A" "left=Button Y" "top=Button X" l1=L r1=R l2=ZL r2=ZR \

@@ -61,17 +61,7 @@ final class IconCache {
     func image(_ button: ControllerButton, _ family: ControllerFamily, _ height: CGFloat) -> NSImage? {
         let key = "\(family.rawValue)/\(button.rawValue)/\(height)"
         if let image = images[key] { return image }
-        let side = Int((height * 2).rounded(.up))
-        guard let picture = ControllerIcons.image(for: button, on: family),
-              let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let scale = CGFloat(side) / CGFloat(max(picture.width, picture.height))
-        let size = CGSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)
-        context.interpolationQuality = .high
-        context.draw(picture, in: CGRect(x: (CGFloat(side) - size.width) / 2, y: (CGFloat(side) - size.height) / 2,
-                                         width: size.width, height: size.height))
-        guard let drawn = context.makeImage() else { return nil }
+        guard let drawn = ControllerIcons.image(for: button, on: family, side: Int((height * 2).rounded(.up))) else { return nil }
         let image = NSImage(cgImage: drawn, size: NSSize(width: height, height: height))
         images[key] = image
         return image

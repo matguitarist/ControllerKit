@@ -18,6 +18,35 @@ public enum ControllerIcons {
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
+    /// The picture centered in a square of `side` pixels, so a column of them lines up. Its pixels are
+    /// premultiplied ARGB, as `pixels` gives them.
+    public static func image(for button: ControllerButton, on family: ControllerFamily, side: Int) -> CGImage? {
+        draw(button, on: family, side: side)?.makeImage()
+    }
+
+    /// The same as raw pixels, for a game's own drawing: `side` × `side`, row by row from the top, each a
+    /// premultiplied 0xAARRGGBB (SDL_PIXELFORMAT_ARGB8888 with a premultiplied blend mode).
+    public static func pixels(for button: ControllerButton, on family: ControllerFamily, side: Int) -> [UInt32]? {
+        guard let context = draw(button, on: family, side: side), let data = context.data else { return nil }
+        let row = context.bytesPerRow / MemoryLayout<UInt32>.size
+        let all = data.assumingMemoryBound(to: UInt32.self)
+        return (0..<side).flatMap { y in (0..<side).map { x in all[y * row + x] } }
+    }
+
+    private static func draw(_ button: ControllerButton, on family: ControllerFamily, side: Int) -> CGContext? {
+        guard side > 0, let picture = image(for: button, on: family),
+              let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        else { return nil }
+        let scale = CGFloat(side) / CGFloat(max(picture.width, picture.height))
+        let size = CGSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)
+        context.interpolationQuality = .high
+        context.draw(picture, in: CGRect(x: (CGFloat(side) - size.width) / 2, y: (CGFloat(side) - size.height) / 2,
+                                         width: size.width, height: size.height))
+        return context
+    }
+
     /// Where a family's picture is. DualSense and 8BitDo borrow the ones that look like theirs.
     private static func folder(for button: ControllerButton, on family: ControllerFamily) -> String? {
         switch (family, button) {
