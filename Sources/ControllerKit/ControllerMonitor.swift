@@ -22,6 +22,10 @@ public final class ControllerMonitor {
     public private(set) var controllers: [ConnectedController] = []
     /// The one used last, or the first one; nil without any.
     public private(set) var current: ConnectedController?
+    /// The buttons held down now, on any controller; empty unless `startWatchingPresses()` was called.
+    public private(set) var pressed: Set<ControllerButton> = []
+
+    @ObservationIgnored private var watchesPresses = false
 
     @ObservationIgnored private var observers: ObserverBag?
 
@@ -32,9 +36,29 @@ public final class ControllerMonitor {
     }
 
     /// Made-up controllers, for previews, snapshots and tests.
-    public init(sample: [ConnectedController]) {
+    public init(sample: [ConnectedController], pressed: Set<ControllerButton> = []) {
         controllers = sample
         current = sample.first
+        self.pressed = pressed
+        isSample = true
+    }
+
+    @ObservationIgnored private var isSample = false
+
+    /// Keeps `pressed` current, while the app is in front. Call it when the screen appears and
+    /// `stopWatchingPresses()` when it goes. It takes each pad's `valueChangedHandler`, so it isn't for an app
+    /// that sets its own.
+    public func startWatchingPresses() {
+        guard !isSample else { return }
+        watchesPresses = true
+        refresh()
+    }
+
+    public func stopWatchingPresses() {
+        guard !isSample, watchesPresses else { return }
+        watchesPresses = false
+        for pad in GCController.controllers() { pad.extendedGamepad?.valueChangedHandler = nil }
+        pressed = []
     }
 
     private func refresh() {
@@ -42,6 +66,20 @@ public final class ControllerMonitor {
         let pads = GCController.controllers().filter { $0.extendedGamepad != nil }
         controllers = pads.map(Self.describe)
         current = (pads.first { $0 === GCController.current } ?? pads.first).map(Self.describe)
+        guard watchesPresses else { return }
+        for pad in pads {
+            pad.extendedGamepad?.valueChangedHandler = { [weak self] _, _ in
+                // Called on the pad's handlerQueue, the main one unless the app changes it.
+                MainActor.assumeIsolated { self?.readPresses() }
+            }
+        }
+        readPresses()
+    }
+
+    private func readPresses() {
+        let now = GCController.controllers().reduce(into: Set<ControllerButton>()) { $0.formUnion(ControllerButton.pressed(on: $1)) }
+        // Sticks call this all the time: only a change redraws.
+        if now != pressed { pressed = now }
     }
 
     private static func describe(_ pad: GCController) -> ConnectedController {

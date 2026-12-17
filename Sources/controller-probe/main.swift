@@ -11,17 +11,12 @@ GCController.shouldMonitorBackgroundEvents = true
 @MainActor func watch(_ controller: GCController) {
     let family = ControllerFamily.detect(name: controller.vendorName, category: controller.productCategory)
     print("Connected: name=\(controller.vendorName ?? "nil") category=\(controller.productCategory) family=\(family.title)")
-    guard let pad = controller.extendedGamepad else { return print("  not a full gamepad") }
-    let inputs: [(ControllerButton, GCControllerButtonInput?)] = [
-        (.bottom, pad.buttonA), (.right, pad.buttonB), (.left, pad.buttonX), (.top, pad.buttonY),
-        (.l1, pad.leftShoulder), (.r1, pad.rightShoulder), (.l2, pad.leftTrigger), (.r2, pad.rightTrigger),
-        (.l3, pad.leftThumbstickButton), (.r3, pad.rightThumbstickButton),
-        (.select, pad.buttonOptions), (.start, pad.buttonMenu), (.home, pad.buttonHome),
-        (.dpadUp, pad.dpad.up), (.dpadDown, pad.dpad.down), (.dpadLeft, pad.dpad.left), (.dpadRight, pad.dpad.right),
-    ]
+    let inputs = ControllerButton.inputs(of: controller)
+    if inputs.isEmpty { print("  not a full gamepad") }
     for (button, input) in inputs {
-        input?.pressedChangedHandler = { _, _, pressed in
-            if pressed { print("  \(button.rawValue): \(button.name(on: family)), SDL source \(button.sdlSource(on: family))") }
+        let symbol = input.sfSymbolsName ?? "nil"
+        input.pressedChangedHandler = { _, _, pressed in
+            if pressed { print("  \(button.rawValue): \(button.name(on: family)), SDL source \(button.sdlSource(on: family)), macOS symbol \(symbol)") }
         }
     }
 }

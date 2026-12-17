@@ -113,7 +113,25 @@ struct ControllerIconsTests {
     }
 }
 
+struct GamepadButtonTests {
+    @Test func nintendosFaceButtonsGoByTheirLetter() {
+        #expect(ControllerButton.face(symbol: "a.circle", place: .bottom, on: .nintendo) == .right)
+        #expect(ControllerButton.face(symbol: "a.circle", place: .right, on: .nintendo) == .right)
+        #expect(ControllerButton.face(symbol: "y.circle.fill", place: .top, on: .eightBitDo) == .left)
+        #expect(ControllerButton.face(symbol: nil, place: .bottom, on: .nintendo) == .bottom)
+        #expect(ControllerButton.face(symbol: "a.circle", place: .bottom, on: .xbox) == .bottom)
+        #expect(ControllerButton.face(symbol: "xmark.circle", place: .bottom, on: .playStation) == .bottom)
+    }
+}
+
 struct ControllerMonitorTests {
+    @MainActor @Test func aSamplesPressesStayPut() {
+        let monitor = ControllerMonitor(sample: [.init(name: "Pro Controller")], pressed: [.right])
+        monitor.startWatchingPresses()
+        monitor.stopWatchingPresses()
+        #expect(monitor.pressed == [.right])
+    }
+
     @MainActor @Test func aSampleStandsInForRealControllers() {
         let monitor = ControllerMonitor(sample: [.init(name: "Pro Controller"), .init(name: "Xbox Wireless Controller")])
         #expect(monitor.current?.family == .nintendo)
