@@ -36,6 +36,14 @@ struct SDLNamesTests {
         #expect(ControllerHardware.match(names: ["Pad", "Other", "Pad", "Pad", nil], in: [a, b, c]) == [a, c, b, nil, nil])
     }
 
+    @Test func sdlSeesOnlyTheControllersGiven() {
+        let xbox = ControllerHardware(vendorID: 0x045e, productID: 0x0b13)
+        let dualShock = ControllerHardware(vendorID: 0x054c, productID: 0x09cc)
+        #expect(ControllerHardware.sdlEnvironment(only: [xbox]) == ["SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT": "0x045e/0x0b13"])
+        #expect(ControllerHardware.sdlEnvironment(only: [xbox, dualShock, xbox])["SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT"] == "0x045e/0x0b13,0x054c/0x09cc")
+        #expect(ControllerHardware.sdlEnvironment(only: []).isEmpty)
+    }
+
     @Test func aControllerWithoutHardwareGoesByItsName() {
         #expect(ConnectedController(name: "Luna Gamepad").sdlName == "Luna Gamepad")
     }

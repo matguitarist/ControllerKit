@@ -25,7 +25,8 @@ Game controllers in my Mac apps: which one is connected, what its buttons are ca
 - **ControllerHardware**: a controller's vendor and product IDs and how it's connected, read from macOS's HID
   registry (no permission needed); `ConnectedController.hardware` has it. `sdlName` is the name SDL 3 gives it
   ("PS4 Controller" for what macOS calls "DUALSHOCK 4 Wireless Controller"), which Dolphin and other SDL programs
-  save in their bindings; `sdlDeviceID` is the "0x045e/0x0b13" SDL's ignore-devices hints take.
+  save in their bindings; `sdlDeviceID` is the "0x045e/0x0b13" SDL's ignore-devices hints take, and
+  `sdlEnvironment(only:)` makes an SDL program see only the controllers given, so the one in use is its first.
   `tools/import-sdl-names.py` makes SDL's list of known controllers again from its source.
 - **PerController**: a value for each controller model, with a shared one for the rest, Codable. `trade(_:to:)` on a
   dictionary assigns a button and gives the old one to whoever had it.

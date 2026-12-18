@@ -35,6 +35,16 @@ public struct ControllerHardware: Sendable, Hashable, Codable {
     /// "0x045e/0x0b13", as SDL's SDL_GAMECONTROLLER_IGNORE_DEVICES and ..._EXCEPT hints list devices.
     public var sdlDeviceID: String { String(format: "0x%.4x/0x%.4x", vendorID, productID) }
 
+    /// The environment that makes a program built on SDL see only `controllers`: SDL numbers controllers in no set
+    /// order, so a program that binds "the first controller" (DuckStation's SDL-0) gets the one in use. Empty for no
+    /// controllers. Two of the same model both stay, as SDL goes by vendor and product.
+    public static func sdlEnvironment(only controllers: [ControllerHardware]) -> [String: String] {
+        guard !controllers.isEmpty else { return [:] }
+        var ids: [String] = []
+        for id in controllers.map(\.sdlDeviceID) where !ids.contains(id) { ids.append(id) }
+        return ["SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT": ids.joined(separator: ",")]
+    }
+
     /// The game controllers plugged in or paired, in the registry's order. Apple's own virtual devices are left out.
     public static func connected() -> [ControllerHardware] {
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
