@@ -295,6 +295,14 @@ struct SeveralControllersTests {
         #expect(ControllerIcons.pixels(for: .home, on: .xbox, side: 16) == nil)
     }
 
+    @Test func everyFamilyHasAControllerPictureWithoutALogo() throws {
+        for family in ControllerFamily.allCases {
+            let image = try #require(ControllerIcons.controllerImage(for: family), "\(family)")
+            #expect(image.width > image.height)
+        }
+        #expect(ControllerIcons.controllerURL(for: .xbox) == ControllerIcons.controllerURL(for: nil))
+    }
+
     @Test func iconsAreWhiteOutlinesForATemplate() throws {
         for family in ControllerFamily.allCases {
             for button in ControllerButton.allCases {

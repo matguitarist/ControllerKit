@@ -53,6 +53,29 @@ public struct ControllerButtonLabel: View {
     }
 }
 
+/// A picture of the controller itself, as tall as `height`, in the text's color, like an SF Symbol. Decoration:
+/// VoiceOver skips it.
+public struct ControllerPicture: View {
+    private let family: ControllerFamily?
+    private let height: CGFloat
+
+    public init(_ family: ControllerFamily?, height: CGFloat = 16) {
+        self.family = family
+        self.height = height
+    }
+
+    public var body: some View {
+        Group {
+            if let image = IconCache.shared.controller(family, height) {
+                Image(nsImage: image)
+            } else {
+                Image(systemName: "gamecontroller.fill")
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// Each picture at the size it's shown, so a menu doesn't decode the files again.
 @MainActor
 final class IconCache {
@@ -60,6 +83,21 @@ final class IconCache {
     private var images: [String: NSImage] = [:]
 
     /// The picture centered in a square of `height`, so a column of them lines up, drawn once at Retina size.
+    func controller(_ family: ControllerFamily?, _ height: CGFloat) -> NSImage? {
+        let key = "controller/\(family?.rawValue ?? "none")/\(height)"
+        if let image = images[key] { return image }
+        guard let drawn = ControllerIcons.controllerImage(for: family) else { return nil }
+        let width = (height * CGFloat(drawn.width) / CGFloat(drawn.height)).rounded()
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
+            NSGraphicsContext.current?.imageInterpolation = .high
+            NSGraphicsContext.current?.cgContext.draw(drawn, in: rect)
+            return true
+        }
+        image.isTemplate = true
+        images[key] = image
+        return image
+    }
+
     func image(_ button: ControllerButton, _ family: ControllerFamily, _ height: CGFloat) -> NSImage? {
         let key = "\(family.rawValue)/\(button.rawValue)/\(height)"
         if let image = images[key] { return image }

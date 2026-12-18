@@ -26,7 +26,7 @@ public struct ConnectedControllersList: View {
                 Label {
                     Text(verbatim: controller.name ?? controller.family.title)
                 } icon: {
-                    Image(systemName: "gamecontroller.fill")
+                    ControllerPicture(controller.family)
                         .foregroundStyle(isUsed(controller) ? AnyShapeStyle(accent) : AnyShapeStyle(.secondary))
                 }
             }

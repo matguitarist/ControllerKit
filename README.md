@@ -9,7 +9,8 @@ Game controllers in my Mac apps: which one is connected, what its buttons are ca
   Button") without a family. English and French.
 - **ControllerIcons**: 67 pictures (256 px HEIC with transparency, about 700 KB in all), white outlines with an even
   edge that `ControllerButtonIcon` draws as a template, in the text's color, and an SF Symbol for every button
-  (`button.symbol(on:)`) when there's no picture.
+  (`button.symbol(on:)`) when there's no picture. `controllerImage(for:)` is the controller itself, for lists: the
+  DualShock 4, the Switch Pro Controller, or a generic one (Xbox's carries its logo).
 - **ControllerMonitor**: the connected controllers, with their batteries, and the one used last, observable. One per
   app. `init(sample:)` for previews and tests.
   - Between `startWatchingPresses()` and `stopWatchingPresses()`: `pressed` and `leftStick` for the controller in
@@ -23,7 +24,7 @@ Game controllers in my Mac apps: which one is connected, what its buttons are ca
   dictionary assigns a button and gives the old one to whoever had it.
 - **For a game's own drawing**: `ControllerIcons.pixels(for:on:side:)` gives an icon at an exact size, as
   premultiplied 0xAARRGGBB.
-- **ControllerKitUI** (a second library): `ControllerButtonIcon` and `ControllerButtonLabel`;
+- **ControllerKitUI** (a second library): `ControllerButtonIcon` and `ControllerButtonLabel`; `ControllerPicture`;
   `ControllerButtonPicker` (click it and press a button, or use its menu); `ConnectedControllersList` (name, battery,
   player); `ControllerIconsPicker`; `pressedHighlight(_:accent:)`; `KeyCap`, a Mac key drawn to match the icons.
 - **controller-probe**: `swift run controller-probe` prints what macOS says about a controller and each press.

@@ -41,4 +41,11 @@ save "$tmp/mark.png" playStation5 select
 mark 'path "M 90,20 L 166,20 M 90,44 L 166,44 M 90,68 L 166,68"'
 save "$tmp/mark.png" playStation5 start
 
+# The controllers themselves, for lists. Xbox's picture has its logo, a trademark: the generic one has its shape.
+mkdir -p "$out/controllers"
+for pair in "generic=Generic" "playStation=DualShock4" "nintendo=Switch_Pro Controller"; do
+  magick "$from/${pair#*=}/Device/Icon-Simple.png" -strip "PNG32:$tmp/icon.png"
+  sips -s format heic -s formatOptions 80 "$tmp/icon.png" --out "$out/controllers/${pair%%=*}.heic" >/dev/null
+done
+
 echo "$(find "$out" -name '*.heic' | wc -l | tr -d ' ') icons, $(du -sh "$out" | cut -f1)"

@@ -25,6 +25,24 @@ public enum ControllerIcons {
         draw(button, on: family, side: side)?.makeImage()
     }
 
+    /// A picture of the controller itself, a white silhouette about 3:2, for a list of controllers. Xbox, Stadia and
+    /// any other show a generic one: Xbox's has its logo, a trademark.
+    public static func controllerURL(for family: ControllerFamily?) -> URL? {
+        let name = switch family {
+        case .playStation, .playStation5: "playStation"
+        case .nintendo, .eightBitDo: "nintendo"
+        case .xbox, .stadia, nil: "generic"
+        }
+        return Bundle.module.url(forResource: name, withExtension: "heic", subdirectory: "Icons/controllers")
+    }
+
+    /// The controller's picture, decoded from its file each time.
+    public static func controllerImage(for family: ControllerFamily?) -> CGImage? {
+        guard let url = controllerURL(for: family),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+
     /// The same as raw pixels, for a game's own drawing: `side` × `side`, row by row from the top, each a
     /// premultiplied 0xAARRGGBB (SDL_PIXELFORMAT_ARGB8888 with a premultiplied blend mode).
     public static func pixels(for button: ControllerButton, on family: ControllerFamily, side: Int) -> [UInt32]? {
