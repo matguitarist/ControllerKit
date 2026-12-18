@@ -14,9 +14,7 @@ public enum ControllerIcons {
 
     /// The picture, decoded from its file each time: keep it if you draw it often (ControllerKitUI does).
     public static func image(for button: ControllerButton, on family: ControllerFamily) -> CGImage? {
-        guard let url = url(for: button, on: family),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        decode(url(for: button, on: family))
     }
 
     /// The picture centered in a square of `side` pixels, so a column of them lines up. Its pixels are
@@ -38,8 +36,11 @@ public enum ControllerIcons {
 
     /// The controller's picture, decoded from its file each time.
     public static func controllerImage(for family: ControllerFamily?) -> CGImage? {
-        guard let url = controllerURL(for: family),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        decode(controllerURL(for: family))
+    }
+
+    private static func decode(_ url: URL?) -> CGImage? {
+        guard let url, let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 

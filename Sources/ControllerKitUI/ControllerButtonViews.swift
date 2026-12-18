@@ -82,7 +82,7 @@ final class IconCache {
     static let shared = IconCache()
     private var images: [String: NSImage] = [:]
 
-    /// The picture centered in a square of `height`, so a column of them lines up, drawn once at Retina size.
+    /// The controller's picture, `height` tall at its own width.
     func controller(_ family: ControllerFamily?, _ height: CGFloat) -> NSImage? {
         let key = "controller/\(family?.rawValue ?? "none")/\(height)"
         if let image = images[key] { return image }
@@ -98,6 +98,7 @@ final class IconCache {
         return image
     }
 
+    /// The picture centered in a square of `height`, so a column of them lines up, drawn once at Retina size.
     func image(_ button: ControllerButton, _ family: ControllerFamily, _ height: CGFloat) -> NSImage? {
         let key = "\(family.rawValue)/\(button.rawValue)/\(height)"
         if let image = images[key] { return image }
