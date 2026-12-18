@@ -16,13 +16,25 @@ save() {  # save <png> <family> <button>
   sips -s format heic -s formatOptions 80 "$tmp/icon.png" --out "$out/$2/$3.heic" >/dev/null
 }
 edged() {  # edged <png> <family> <button>
-  # The pack draws its white edge along the bottom and right only, like a shadow: on a dark background the
-  # top and left of a black button vanish. An even white edge all around, under the picture, as thick as the
-  # pack's own along the bottom, so the top doesn't look thinner at text size.
-  magick "$1" -background none -gravity center -extent 288x288 \
-    \( +clone -alpha extract -threshold 50% -morphology Dilate Disk:12 -background white -alpha shape \) +swap -composite "$tmp/edged.png"
+  # The pack draws its white edge unevenly (thick along the bottom, thin or missing at the top), so on a dark
+  # background a black button looks cut off. Keeps the button alone, then draws one even white edge around it.
+  magick "$1" -strip -background none -gravity center -extent 288x288 "PNG32:$tmp/src.png"
+  # The button's shape: opaque and not white, with the holes inside (white letters) filled. The pack's white
+  # edge touches the outside, so the flood fill from the corner takes it away with the background.
+  magick "$tmp/src.png" \( +clone -alpha extract -threshold 50% \) \
+    \( -clone 0 -alpha off -colorspace HSL -channel B -separate +channel -threshold 85% -negate \) \
+    -delete 0 -compose multiply -composite -compose over -bordercolor black -border 1 \
+    -fill gray50 -draw "color 0,0 floodfill" -shave 1x1 \
+    -fill white +opaque gray50 -fill black -opaque gray50 -morphology Open Disk:1.5 "$tmp/mask.png"
+  magick "$tmp/src.png" \( -clone 0 -alpha extract \) \( "$tmp/mask.png" -blur 0x0.6 \) \
+    \( -clone 1,2 -compose multiply -composite \) -delete 1,2 -compose CopyOpacity -composite "$tmp/body.png"
+  magick "$tmp/mask.png" -morphology Dilate Disk:11 -blur 0x0.8 "$tmp/edge.png"
+  magick -size 288x288 xc:white "$tmp/edge.png" -alpha off -compose CopyOpacity -composite \
+    "$tmp/body.png" -compose over -composite -trim +repage "$tmp/trimmed.png"
+  local side=$(magick "$tmp/trimmed.png" -format '%[fx:max(w,h)]' info:)
+  magick "$tmp/trimmed.png" -background none -gravity center -extent ${side}x${side} "$tmp/edged.png"
   mkdir -p "$out/$2"
-  magick "$tmp/edged.png" -strip -resize '256x256>' "PNG32:$tmp/icon.png"
+  magick "$tmp/edged.png" -resize 256x256 "PNG32:$tmp/icon.png"
   sips -s format heic -s formatOptions 80 "$tmp/icon.png" --out "$out/$2/$3.heic" >/dev/null
 }
 family() {  # family <name> <device> <button=file>...
