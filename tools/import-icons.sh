@@ -17,9 +17,10 @@ save() {  # save <png> <family> <button>
 }
 edged() {  # edged <png> <family> <button>
   # The pack draws its white edge along the bottom and right only, like a shadow: on a dark background the
-  # top and left of a black button vanish. An even white edge all around, under the picture.
-  magick "$1" -background none -gravity center -extent 272x272 \
-    \( +clone -alpha extract -threshold 50% -morphology Dilate Disk:6 -background white -alpha shape \) +swap -composite "$tmp/edged.png"
+  # top and left of a black button vanish. An even white edge all around, under the picture, as thick as the
+  # pack's own along the bottom, so the top doesn't look thinner at text size.
+  magick "$1" -background none -gravity center -extent 288x288 \
+    \( +clone -alpha extract -threshold 50% -morphology Dilate Disk:12 -background white -alpha shape \) +swap -composite "$tmp/edged.png"
   mkdir -p "$out/$2"
   magick "$tmp/edged.png" -strip -resize '256x256>' "PNG32:$tmp/icon.png"
   sips -s format heic -s formatOptions 80 "$tmp/icon.png" --out "$out/$2/$3.heic" >/dev/null
