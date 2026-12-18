@@ -15,10 +15,19 @@ save() {  # save <png> <family> <button>
   magick "$1" -strip -resize '256x256>' "PNG32:$tmp/icon.png"
   sips -s format heic -s formatOptions 80 "$tmp/icon.png" --out "$out/$2/$3.heic" >/dev/null
 }
+edged() {  # edged <png> <family> <button>
+  # The pack draws its white edge along the bottom and right only, like a shadow: on a dark background the
+  # top and left of a black button vanish. An even white edge all around, under the picture.
+  magick "$1" -background none -gravity center -extent 272x272 \
+    \( +clone -alpha extract -threshold 50% -morphology Dilate Disk:6 -background white -alpha shape \) +swap -composite "$tmp/edged.png"
+  mkdir -p "$out/$2"
+  magick "$tmp/edged.png" -strip -resize '256x256>' "PNG32:$tmp/icon.png"
+  sips -s format heic -s formatOptions 80 "$tmp/icon.png" --out "$out/$2/$3.heic" >/dev/null
+}
 family() {  # family <name> <device> <button=file>...
   local name=$1 device=$2 pair; shift 2
   for pair in "$@" "dpadUp=Pad N" "dpadDown=Pad S" "dpadLeft=Pad W" "dpadRight=Pad E"; do
-    save "$from/$device/Defaultstyle/${pair#*=}.png" $name ${pair%%=*}
+    edged "$from/$device/Defaultstyle/${pair#*=}.png" $name ${pair%%=*}
   done
 }
 
@@ -27,9 +36,7 @@ family xbox "XBOX ONE" "bottom=Button A" "right=Button B" "left=Button X" "top=B
   "l2=Trigger L" "r2=Trigger R" "l3=Thumb L" "r3=Thumb R" select=Back start=Start
 # The default LB and RB are too thin to read at 18 points: the flat ones, with the white edge the others have.
 for pair in "l1=Shoulder L" "r1=Shoulder R"; do
-  magick "$from/XBOX ONE/Flat/${pair#*=}.png" -background none -gravity center -extent 272x272 \
-    \( +clone -alpha extract -threshold 50% -morphology Dilate Disk:6 -background white -alpha shape \) +swap -composite "$tmp/flat.png"
-  save "$tmp/flat.png" xbox ${pair%%=*}
+  edged "$from/XBOX ONE/Flat/${pair#*=}.png" xbox ${pair%%=*}
 done
 family playStation DualShock4 bottom=Cross right=Circle left=Square top=Triangle l1=L1 r1=R1 l2=L2 r2=R2 l3=L3 r3=R3 \
   select=Share start=Options
