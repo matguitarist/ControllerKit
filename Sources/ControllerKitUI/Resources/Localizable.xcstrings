@@ -32,12 +32,72 @@
         }
       }
     },
+    "Button": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton"
+          }
+        }
+      }
+    },
     "Button icons": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Icônes des boutons"
+          }
+        }
+      }
+    },
+    "Buttons": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boutons"
+          }
+        }
+      }
+    },
+    "Click a button, then press the new one on a controller, or choose it from its menu.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez sur un bouton, puis appuyez sur le nouveau sur une manette, ou choisissez-le dans son menu."
+          }
+        }
+      }
+    },
+    "Controller": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manette"
+          }
+        }
+      }
+    },
+    "Controllers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manettes"
+          }
+        }
+      }
+    },
+    "Keyboard": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clavier"
           }
         }
       }
@@ -98,6 +158,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Appuyez sur un bouton…"
+          }
+        }
+      }
+    },
+    "Restore Defaults": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rétablir les valeurs par défaut"
+          }
+        }
+      }
+    },
+    "Swap A and B": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverser A et B"
+          }
+        }
+      }
+    },
+    "Swap A/B and X/Y": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverser A/B et X/Y"
+          }
+        }
+      }
+    },
+    "Trades the controller's buttons for A and B, and for X and Y.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échange les boutons de la manette pour A et B, et pour X et Y."
+          }
+        }
+      }
+    },
+    "Trades the controller's buttons for A and B.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échange les boutons de la manette pour A et B."
           }
         }
       }

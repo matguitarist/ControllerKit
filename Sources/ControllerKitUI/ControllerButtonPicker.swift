@@ -2,12 +2,13 @@ import ControllerKit
 import SwiftUI
 
 /// Chooses a controller button: click it, then press the new one, or open its menu. Without a controller it's the
-/// menu alone. The monitor must be watching presses.
+/// menu alone. A `ControllerMonitor` must be watching presses.
 public struct ControllerButtonPicker: View {
     private let title: String
-    private let monitor: ControllerMonitor
+    private let monitor: any ControllerPressSource
     private let choices: [ControllerButton]
     private let unknown: String?
+    private let allowsNone: Bool
     @Binding private var selection: ControllerButton?
     @Binding private var isListening: Bool
     @State private var owner = UUID()
@@ -19,17 +20,25 @@ public struct ControllerButtonPicker: View {
     ///   - unknown: shown for nil when something this list doesn't know is assigned.
     public init(_ title: String, selection: Binding<ControllerButton?>, isListening: Binding<Bool>, monitor: ControllerMonitor,
                 choices: [ControllerButton] = ControllerButton.allCases, unknown: String? = nil) {
+        self.init(title, selection: selection, isListening: isListening, source: monitor, choices: choices, unknown: unknown)
+    }
+
+    /// For presses from elsewhere than a `ControllerMonitor`.
+    ///   - allowsNone: whether the menu offers Not set.
+    public init(_ title: String, selection: Binding<ControllerButton?>, isListening: Binding<Bool>, source: any ControllerPressSource,
+                choices: [ControllerButton] = ControllerButton.allCases, unknown: String? = nil, allowsNone: Bool = true) {
         self.title = title
         _selection = selection
         _isListening = isListening
-        self.monitor = monitor
+        self.monitor = source
         self.choices = choices
         self.unknown = unknown
+        self.allowsNone = allowsNone
     }
 
     public var body: some View {
         Group {
-            if monitor.current == nil {
+            if !monitor.hasController {
                 Menu { items } label: { label }
             } else {
                 Menu { items } label: { label } primaryAction: { isListening.toggle() }
@@ -40,7 +49,7 @@ public struct ControllerButtonPicker: View {
         .accessibilityLabel(Text(verbatim: title))
         .onChange(of: isListening, initial: true) { _, listens in
             guard listens else { return monitor.stopListening(owner) }
-            monitor.listen(owner) { button, _ in
+            monitor.listen(owner) { button in
                 // Not one the app can assign (Home, often): keep waiting.
                 guard choices.contains(button) else { return }
                 selection = button
@@ -67,7 +76,7 @@ public struct ControllerButtonPicker: View {
             ForEach(choices) { button in
                 ControllerButtonLabel(button, on: monitor.iconFamily).tag(ControllerButton?.some(button))
             }
-            Text("Not set", bundle: .module).tag(ControllerButton?.none)
+            if allowsNone { Text("Not set", bundle: .module).tag(ControllerButton?.none) }
         } label: {
             Text(verbatim: title)
         }

@@ -35,6 +35,11 @@ Game controllers in my Mac apps: which one is connected, what its buttons are ca
 - **ControllerKitUI** (a second library): `ControllerButtonIcon` and `ControllerButtonLabel`; `ControllerPicture`;
   `ControllerButtonPicker` (click it and press a button, or use its menu); `ConnectedControllersList` (name, battery,
   player); `ControllerIconsPicker`; `pressedHighlight(_:accent:)`; `KeyCap`, a Mac key drawn to match the icons.
+- **Settings › Controls, the same everywhere**: `ControllersSection` (what's connected, the button icons) comes
+  first, then `ButtonMappingSection` (the game's buttons with the key and controller button for each, player tabs,
+  Swap at the bottom left and Restore Defaults at the bottom right), then the app's own options.
+  `ControllerButtonPicker(…, source:)` takes presses from an app that reads its controllers itself
+  (`ControllerPressSource`).
 - **controller-probe**: `swift run controller-probe` prints what macOS says about a controller and each press.
 
 ```swift
