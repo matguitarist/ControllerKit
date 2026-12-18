@@ -318,3 +318,24 @@ struct SeveralControllersTests {
         #expect(KeyCap.label(for: "Left GUI") == "⌘" && KeyCap.label(for: "F5") == "F5" && KeyCap.label(for: "Keypad 7") == "7")
     }
 }
+
+struct ButtonLayoutTests {
+    @Test func confirmAndBackAreTheTwoLowerFaceButtons() {
+        #expect(ButtonLayout.classic.confirm == .bottom)
+        #expect(ButtonLayout.classic.back == .right)
+        #expect(ButtonLayout.nintendo.confirm == .right)
+        #expect(ButtonLayout.nintendo.back == .bottom)
+    }
+
+    @Test func nativeFollowsTheConsole() {
+        #expect(ButtonLayout.native(for: .nintendo) == .nintendo)
+        #expect(ButtonLayout.native(for: .eightBitDo) == .nintendo)
+        #expect(ButtonLayout.native(for: .playStation5) == .classic)
+        #expect(ButtonLayout.native(for: nil) == .classic)
+    }
+
+    @Test func keepsTheRawValuesAppsSaved() {
+        #expect(ButtonLayout(rawValue: "classic") == .classic)
+        #expect(ButtonLayout(rawValue: "nintendo") == .nintendo)
+    }
+}

@@ -20,6 +20,8 @@ Game controllers in my Mac apps: which one is connected, what its buttons are ca
     that starts one must pass the order on.
   - `chosenIcons` shows another family's icons, for a controller that passes for another. Use `iconFamily` for names
     and icons, `layoutFamily` to read SDL's names.
+- **ButtonLayout**: which face button confirms and which goes back, `classic` (Xbox, PlayStation) or `nintendo`;
+  `native(for:)` gives a family's own.
 - **PerController**: a value for each controller model, with a shared one for the rest, Codable. `trade(_:to:)` on a
   dictionary assigns a button and gives the old one to whoever had it.
 - **For a game's own drawing**: `ControllerIcons.pixels(for:on:side:)` gives an icon at an exact size, as
