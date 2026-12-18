@@ -12,13 +12,23 @@ public struct ConnectedController: Sendable, Hashable, Identifiable {
     public var battery: ControllerBattery?
     /// Its player, from 1; nil until `ControllerMonitor.assignPlayers(_:)`, or with more controllers than players.
     public var player: Int?
+    /// Its vendor and product, from the HID registry; nil when no device there has its name.
+    public var hardware: ControllerHardware?
 
-    public init(name: String?, category: String? = nil, battery: ControllerBattery? = nil, player: Int? = nil, id: UUID = UUID()) {
+    public init(name: String?, category: String? = nil, battery: ControllerBattery? = nil, player: Int? = nil,
+                hardware: ControllerHardware? = nil, id: UUID = UUID()) {
         self.id = id
         self.name = name
         self.category = category
         self.battery = battery
         self.player = player
+        self.hardware = hardware
+    }
+
+    /// The name programs built on SDL give it, and save in their bindings. Without its hardware, SDL reads it through
+    /// GameController and goes by its name.
+    public var sdlName: String {
+        hardware?.sdlName ?? SDLNames.deviceName(vendor: 0, product: 0, manufacturer: nil, productName: name ?? category)
     }
 
     public var family: ControllerFamily { .detect(name: name, category: category) }

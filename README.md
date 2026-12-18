@@ -22,6 +22,11 @@ Game controllers in my Mac apps: which one is connected, what its buttons are ca
     and icons, `layoutFamily` to read SDL's names.
 - **ButtonLayout**: which face button confirms and which goes back, `classic` (Xbox, PlayStation) or `nintendo`;
   `native(for:)` gives a family's own.
+- **ControllerHardware**: a controller's vendor and product IDs and how it's connected, read from macOS's HID
+  registry (no permission needed); `ConnectedController.hardware` has it. `sdlName` is the name SDL 3 gives it
+  ("PS4 Controller" for what macOS calls "DUALSHOCK 4 Wireless Controller"), which Dolphin and other SDL programs
+  save in their bindings; `sdlDeviceID` is the "0x045e/0x0b13" SDL's ignore-devices hints take.
+  `tools/import-sdl-names.py` makes SDL's list of known controllers again from its source.
 - **PerController**: a value for each controller model, with a shared one for the rest, Codable. `trade(_:to:)` on a
   dictionary assigns a button and gives the old one to whoever had it.
 - **For a game's own drawing**: `ControllerIcons.pixels(for:on:side:)` gives an icon at an exact size, as
@@ -57,6 +62,11 @@ in the same style. The logo buttons (Xbox,
 PS, Stadia) are trademarks and aren't included. `tools/import-icons.sh <checkout>` makes them again.
 
 Please credit Venomalia in your app's About: `ControllerIcons.creditName`, `creditURL` and `creditLicense`.
+
+## SDL's names
+
+`SDLControllerList.swift` and the naming rules come from [SDL](https://github.com/libsdl-org/SDL) 3.4
+(`src/joystick/controller_list.h`, `SDL_CreateDeviceName` and its controller drivers), under the zlib license.
 
 ## License
 

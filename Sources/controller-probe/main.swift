@@ -11,6 +11,9 @@ GCController.shouldMonitorBackgroundEvents = true
 @MainActor func watch(_ controller: GCController) {
     let family = ControllerFamily.detect(name: controller.vendorName, category: controller.productCategory)
     print("Connected: name=\(controller.vendorName ?? "nil") category=\(controller.productCategory) family=\(family.title)")
+    if let hardware = ControllerHardware.match(names: [controller.vendorName], in: ControllerHardware.connected()).first ?? nil {
+        print("  \(hardware.sdlDeviceID) over \(hardware.transport.rawValue), SDL name \"\(hardware.sdlName)\"")
+    }
     let inputs = ControllerButton.inputs(of: controller)
     if inputs.isEmpty { print("  not a full gamepad") }
     for (button, input) in inputs {

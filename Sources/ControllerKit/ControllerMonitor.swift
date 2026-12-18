@@ -182,10 +182,11 @@ public final class ControllerMonitor {
         // A Siri Remote or a keyboard profile isn't a pad.
         pads = GCController.controllers().filter { $0.extendedGamepad != nil }
             .map { pad in (pads.first { $0.pad === pad }?.id ?? UUID(), pad) }
-        let now = pads.map { id, pad in
-            ConnectedController(name: pad.vendorName, category: pad.productCategory,
-                                battery: pad.battery.flatMap { ControllerBattery(level: $0.batteryLevel, state: $0.batteryState) },
-                                player: slots.player(of: id), id: id)
+        let hardware = ControllerHardware.match(names: pads.map(\.pad.vendorName), in: ControllerHardware.connected())
+        let now = zip(pads, hardware).map { entry, hardware in
+            ConnectedController(name: entry.pad.vendorName, category: entry.pad.productCategory,
+                                battery: entry.pad.battery.flatMap { ControllerBattery(level: $0.batteryLevel, state: $0.batteryState) },
+                                player: slots.player(of: entry.id), hardware: hardware, id: entry.id)
         }
         if now != controllers { controllers = now }
         let ids = Set(pads.map(\.id))
