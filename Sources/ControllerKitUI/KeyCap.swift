@@ -16,14 +16,12 @@ public struct KeyCap: View {
     public var body: some View {
         Text(verbatim: text)
             .font(.system(size: height * 0.55, weight: .semibold, design: .rounded))
-            .foregroundStyle(.white)
             .padding(.horizontal, height * 0.28)
             .frame(minWidth: height, minHeight: height, maxHeight: height)
             .background {
-                // Dark with a white edge, like the controller icons: it shows on light and dark.
+                // An outline in the text's color, like the controller icons.
                 RoundedRectangle(cornerRadius: height * 0.24, style: .continuous)
-                    .fill(Color(white: 0.11).gradient)
-                    .strokeBorder(.white, lineWidth: max(height * 0.06, 1))
+                    .strokeBorder(.foreground, lineWidth: max(height * 0.08, 1))
             }
             .fixedSize()
             .accessibilityLabel(Text(verbatim: spoken))

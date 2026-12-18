@@ -290,19 +290,20 @@ struct SeveralControllersTests {
 
     @Test func pixelsAreASquareForAGame() throws {
         let pixels = try #require(ControllerIcons.pixels(for: .right, on: .xbox, side: 16))
-        #expect(pixels.count == 256 && pixels[0] >> 24 == 0 && pixels[8 * 16 + 8] >> 24 == 255)
+        #expect(pixels.count == 256 && pixels[0] >> 24 == 0 && pixels.contains { $0 >> 24 == 255 })
         #expect(ControllerIcons.pixels(for: .right, on: .xbox, side: 0) == nil)
         #expect(ControllerIcons.pixels(for: .home, on: .xbox, side: 16) == nil)
     }
 
-    @Test func onADarkBackgroundTheBlackBodyIsLightenedAndTheCornersStayClear() throws {
-        let plain = try #require(ControllerIcons.pixels(for: .bottom, on: .xbox, side: 32))
-        let dark = try #require(ControllerIcons.pixels(for: .bottom, on: .xbox, side: 32, onDark: true))
-        // Just inside the left edge of the button's black body, away from the letter.
-        let body = 16 * 32 + 6
-        func red(_ pixel: UInt32) -> UInt32 { (pixel >> 16) & 0xFF }
-        #expect(red(dark[body]) >= red(plain[body]) + 40, "\(red(plain[body])) to \(red(dark[body]))")
-        #expect(dark[0] == 0 && dark[0] == plain[0])
+    @Test func iconsAreWhiteOutlinesForATemplate() throws {
+        for family in ControllerFamily.allCases {
+            for button in ControllerButton.allCases {
+                guard let pixels = ControllerIcons.pixels(for: button, on: family, side: 32) else { continue }
+                // Premultiplied: a fully opaque pixel is white when its color is too.
+                let colored = pixels.filter { $0 >> 24 == 255 && ($0 & 0xFF) < 0xE0 }
+                #expect(colored.isEmpty, "\(family) \(button)")
+            }
+        }
     }
 
     @Test func keysShowTheMacsSymbols() {

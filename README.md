@@ -7,8 +7,9 @@ Game controllers in my Mac apps: which one is connected, what its buttons are ca
 - **ControllerFamily**: Xbox, PlayStation 4 and 5, Nintendo Switch, Stadia, 8BitDo, guessed from the controller's name.
 - **Names**: `button.name(on: family)` gives what's printed on it ("Cross", "LB", "ZL"), or where it sits ("Bottom
   Button") without a family. English and French.
-- **ControllerIcons**: 67 pictures (256 px HEIC with transparency, about 600 KB in all), and an SF Symbol for every
-  button (`button.symbol(on:)`) when there's no picture.
+- **ControllerIcons**: 67 pictures (256 px HEIC with transparency, about 700 KB in all), white outlines with an even
+  edge that `ControllerButtonIcon` draws as a template, in the text's color, and an SF Symbol for every button
+  (`button.symbol(on:)`) when there's no picture.
 - **ControllerMonitor**: the connected controllers, with their batteries, and the one used last, observable. One per
   app. `init(sample:)` for previews and tests.
   - Between `startWatchingPresses()` and `stopWatchingPresses()`: `pressed` and `leftStick` for the controller in
@@ -47,8 +48,9 @@ Xbox has B. `init(sdlSource:on:)` follows that. Pass `byLabel: false` for a prog
 ## Icons
 
 From [Universal Dynamic Input](https://github.com/Venomalia/UniversalDynamicInput) by Venomalia, released under CC0 1.0,
-at commit 72e77b5. Xbox's LB and RB are its flat set's, with a white edge, because the default
-ones can't be read at 18 points. The DualSense's Create and Options are our own drawings in the same style. The logo buttons (Xbox,
+at commit 72e77b5, its Simple-Default style: the default style's white edge is thick along the bottom and thin at the
+top, so on a dark background its black buttons looked cut off. The DualSense's Create and Options are our own drawings
+in the same style. The logo buttons (Xbox,
 PS, Stadia) are trademarks and aren't included. `tools/import-icons.sh <checkout>` makes them again.
 
 Please credit Venomalia in your app's About: `ControllerIcons.creditName`, `creditURL` and `creditLicense`.

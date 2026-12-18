@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// The buttons as pictures: 256 px HEIC files with transparency, from Universal Dynamic Input (CC0).
+/// The buttons as pictures: 256 px HEIC files with transparency, from Universal Dynamic Input (CC0). White outlines
+/// with an even edge: draw them as a template, in the text's color, and they suit light and dark alike.
 public enum ControllerIcons {
     /// The picture's file, or nil when there's none: the logo buttons (Xbox, PS, Stadia) are trademarks, so
     /// they aren't included, and 8BitDo's home button has no picture. `ControllerButton.symbol(on:)` stands in.
@@ -20,25 +21,20 @@ public enum ControllerIcons {
 
     /// The picture centered in a square of `side` pixels, so a column of them lines up. Its pixels are
     /// premultiplied ARGB, as `pixels` gives them.
-    /// - Parameter onDark: lightens the button for a dark background, where its black body would vanish and only
-    ///   its thin white edge show.
-    public static func image(for button: ControllerButton, on family: ControllerFamily, side: Int, onDark: Bool = false) -> CGImage? {
-        draw(button, on: family, side: side, onDark: onDark)?.makeImage()
+    public static func image(for button: ControllerButton, on family: ControllerFamily, side: Int) -> CGImage? {
+        draw(button, on: family, side: side)?.makeImage()
     }
-
-    /// What black becomes on a dark background.
-    private static let darkLift = CGColor(srgbRed: 0.28, green: 0.28, blue: 0.28, alpha: 1)
 
     /// The same as raw pixels, for a game's own drawing: `side` × `side`, row by row from the top, each a
     /// premultiplied 0xAARRGGBB (SDL_PIXELFORMAT_ARGB8888 with a premultiplied blend mode).
-    public static func pixels(for button: ControllerButton, on family: ControllerFamily, side: Int, onDark: Bool = false) -> [UInt32]? {
-        guard let context = draw(button, on: family, side: side, onDark: onDark), let data = context.data else { return nil }
+    public static func pixels(for button: ControllerButton, on family: ControllerFamily, side: Int) -> [UInt32]? {
+        guard let context = draw(button, on: family, side: side), let data = context.data else { return nil }
         let row = context.bytesPerRow / MemoryLayout<UInt32>.size
         let all = data.assumingMemoryBound(to: UInt32.self)
         return (0..<side).flatMap { y in (0..<side).map { x in all[y * row + x] } }
     }
 
-    private static func draw(_ button: ControllerButton, on family: ControllerFamily, side: Int, onDark: Bool) -> CGContext? {
+    private static func draw(_ button: ControllerButton, on family: ControllerFamily, side: Int) -> CGContext? {
         guard side > 0, let picture = image(for: button, on: family),
               let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -50,17 +46,6 @@ public enum ControllerIcons {
                            width: size.width, height: size.height)
         context.interpolationQuality = .high
         context.draw(picture, in: frame)
-        if onDark {
-            // Screens the button with a gray: black becomes that gray, white stays white and the shading
-            // in between keeps its steps, so the black body stands out from a dark background. Then cuts it back
-            // to the button's shape.
-            context.setBlendMode(.screen)
-            context.setFillColor(darkLift)
-            context.fill(CGRect(x: 0, y: 0, width: side, height: side))
-            context.setBlendMode(.destinationIn)
-            context.draw(picture, in: frame)
-            context.setBlendMode(.normal)
-        }
         return context
     }
 
