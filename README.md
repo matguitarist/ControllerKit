@@ -53,6 +53,18 @@ if let button = ControllerButton(sdlSource: "a", on: family) {
 
 macOS 14 or later.
 
+## Add it to an app
+
+SwiftPM (`Package.swift`):
+
+```swift
+.package(url: "https://github.com/matguitarist/ControllerKit", from: "0.8.0"),
+// core target (no SwiftUI):
+.product(name: "ControllerKit", package: "ControllerKit"),
+// app target (SwiftUI):
+.product(name: "ControllerKitUI", package: "ControllerKit"),
+```
+
 ## SDL and Nintendo's layout
 
 SDL2 names the face buttons of a Switch controller by their letter, not their place: `a` is the A on the right, where
