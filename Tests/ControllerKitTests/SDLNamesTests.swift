@@ -36,6 +36,24 @@ struct SDLNamesTests {
         #expect(ControllerHardware.match(names: ["Pad", "Other", "Pad", "Pad", nil], in: [a, b, c]) == [a, c, b, nil, nil])
     }
 
+    @Test func matchingFallsBackToTrimmedAndCaseInsensitiveWithExactPriority() {
+        let exact = ControllerHardware(vendorID: 1, productID: 1, productName: "Pad")
+        let lower = ControllerHardware(vendorID: 1, productID: 2, productName: "pad")
+        let spaced = ControllerHardware(vendorID: 1, productID: 3, productName: "  DUALSHOCK 4 Wireless Controller ")
+        #expect(ControllerHardware.match(names: ["Pad", "pad"], in: [lower, exact]) == [exact, lower])
+        #expect(ControllerHardware.match(names: ["dualshock 4 wireless controller"], in: [spaced]) == [spaced])
+        #expect(ControllerHardware.match(names: ["   ", ""], in: [ControllerHardware(vendorID: 1, productID: 4, productName: "")]) == [nil, nil])
+    }
+
+    @Test func unknownHIDTransportsMapToOther() {
+        #expect(ControllerHardware.transport(for: "USB") == .usb)
+        #expect(ControllerHardware.transport(for: "Bluetooth") == .bluetooth)
+        #expect(ControllerHardware.transport(for: "Bluetooth Low Energy") == .bluetooth)
+        #expect(ControllerHardware.transport(for: "2.4G") == .other)
+        #expect(ControllerHardware.transport(for: "SPI") == .other)
+        #expect(ControllerHardware.transport(for: nil) == .other)
+    }
+
     @Test func sdlSeesOnlyTheControllersGiven() {
         let xbox = ControllerHardware(vendorID: 0x045e, productID: 0x0b13)
         let dualShock = ControllerHardware(vendorID: 0x054c, productID: 0x09cc)

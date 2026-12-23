@@ -1,9 +1,31 @@
 import GameController
 
 extension ControllerButton {
-    /// The buttons held down on `controller`.
-    static func pressed(on controller: GCController) -> Set<ControllerButton> {
-        Set(inputs(of: controller).filter { $0.input.isPressed }.map(\.button))
+    /// The buttons held down on `controller`, requiring analog triggers to reach `triggerThreshold`.
+    public static func pressed(on controller: GCController, triggerThreshold: Float = 0.5) -> Set<ControllerButton> {
+        pressed(in: inputs(of: controller), triggerThreshold: triggerThreshold)
+    }
+
+    /// Reads pressed buttons from pre-cached controller inputs without re-detecting the controller family.
+    static func pressed(in inputs: [(button: ControllerButton, input: GCControllerButtonInput)],
+                        triggerThreshold: Float = 0.5) -> Set<ControllerButton> {
+        var result: Set<ControllerButton> = []
+        for (button, input) in inputs {
+            if isInputPressed(button, value: input.value, isPressed: input.isPressed, triggerThreshold: triggerThreshold) {
+                result.insert(button)
+            }
+        }
+        return result
+    }
+
+    /// Analog triggers (`l2`/`r2`) require `value >= triggerThreshold` to avoid drift phantom presses;
+    /// digital buttons use GameController's `isPressed`.
+    static func isInputPressed(_ button: ControllerButton, value: Float, isPressed: Bool,
+                               triggerThreshold: Float = 0.5) -> Bool {
+        if button == .l2 || button == .r2 {
+            return value > 0 && value >= triggerThreshold
+        }
+        return isPressed
     }
 
     /// A stick's position (-1 to 1, up and right positive) as d-pad directions: two on a diagonal.
@@ -18,11 +40,12 @@ extension ControllerButton {
     }
 
     /// Every button `controller` has, with GameController's input for it.
-    public static func inputs(of controller: GCController) -> [(button: ControllerButton, input: GCControllerButtonInput)] {
+    public static func inputs(of controller: GCController,
+                              family: ControllerFamily? = nil) -> [(button: ControllerButton, input: GCControllerButtonInput)] {
         guard let pad = controller.extendedGamepad else { return [] }
-        let family = ControllerFamily.detect(name: controller.vendorName, category: controller.productCategory)
+        let resolvedFamily = family ?? ControllerFamily.detect(name: controller.vendorName, category: controller.productCategory)
         let faces = [(ControllerButton.bottom, pad.buttonA), (.right, pad.buttonB), (.left, pad.buttonX), (.top, pad.buttonY)]
-            .map { (button: face(symbol: $1.sfSymbolsName, place: $0, on: family), input: $1) }
+            .map { (button: face(symbol: $1.sfSymbolsName, place: $0, on: resolvedFamily), input: $1) }
         let others: [(ControllerButton, GCControllerButtonInput?)] = [
             (.l1, pad.leftShoulder), (.r1, pad.rightShoulder), (.l2, pad.leftTrigger), (.r2, pad.rightTrigger),
             (.l3, pad.leftThumbstickButton), (.r3, pad.rightThumbstickButton),

@@ -31,7 +31,7 @@ public struct ConnectedController: Sendable, Hashable, Identifiable {
         hardware?.sdlName ?? SDLNames.deviceName(vendor: 0, product: 0, manufacturer: nil, productName: name ?? category)
     }
 
-    public var family: ControllerFamily { .detect(name: name, category: category) }
+    public var family: ControllerFamily { .detect(name: name, category: category, hardware: hardware) }
 
     /// The same for every controller of this model, to keep a choice for it (see `PerController`).
     public var modelKey: String { name ?? category ?? family.rawValue }

@@ -8,12 +8,12 @@ import SwiftUI
 /// the app reads itself). For a Form.
 public struct ControllersSection<Content: View>: View {
     private let monitor: ControllerMonitor
-    private let accent: Color
+    private let accent: Color?
     private let showsIconsPicker: Bool
     private let footer: Text?
     private let content: Content
 
-    public init(_ monitor: ControllerMonitor, accent: Color, showsIconsPicker: Bool = true, footer: Text? = nil,
+    public init(_ monitor: ControllerMonitor, accent: Color? = nil, showsIconsPicker: Bool = true, footer: Text? = nil,
                 @ViewBuilder content: () -> Content) {
         self.monitor = monitor
         self.accent = accent
@@ -36,7 +36,7 @@ public struct ControllersSection<Content: View>: View {
 }
 
 extension ControllersSection where Content == EmptyView {
-    public init(_ monitor: ControllerMonitor, accent: Color, showsIconsPicker: Bool = true, footer: Text? = nil) {
+    public init(_ monitor: ControllerMonitor, accent: Color? = nil, showsIconsPicker: Bool = true, footer: Text? = nil) {
         self.init(monitor, accent: accent, showsIconsPicker: showsIconsPicker, footer: footer) { EmptyView() }
     }
 }
@@ -104,7 +104,7 @@ public struct ButtonMappingSection<Player: Hashable>: View {
     private let swap: (kind: ButtonSwap, action: () -> Void)?
     private let restore: () -> Void
     private let canRestore: Bool
-    private let accent: Color
+    private let accent: Color?
     private let footer: Text
 
     /// - Parameters:
@@ -113,7 +113,7 @@ public struct ButtonMappingSection<Player: Hashable>: View {
     ///   - footer: below the section; `ButtonMappingSection.defaultFooter` says how to change a button.
     public init(rows: [ButtonMappingRow], players: [(id: Player, title: String)], player: Binding<Player>,
                 controllerCaption: String? = nil, swap: (kind: ButtonSwap, action: () -> Void)?,
-                restore: @escaping () -> Void, canRestore: Bool, accent: Color, footer: Text = Self.defaultFooter) {
+                restore: @escaping () -> Void, canRestore: Bool, accent: Color? = nil, footer: Text = Self.defaultFooter) {
         self.rows = rows
         self.players = players
         _player = player
@@ -163,7 +163,7 @@ public struct ButtonMappingSection<Player: Hashable>: View {
                     GridRow(alignment: .firstTextBaseline) {
                         HStack(spacing: 6) {
                             Text(verbatim: row.title)
-                                .foregroundStyle(row.isPressed ? AnyShapeStyle(accent) : AnyShapeStyle(.primary))
+                                .foregroundStyle(row.isPressed ? (accent.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint)) : AnyShapeStyle(.primary))
                             if let action = row.action { Text(verbatim: action).foregroundStyle(.secondary) }
                         }
                         .accessibilityElement(children: .combine)
@@ -194,7 +194,7 @@ public enum SinglePlayer: Hashable { case one }
 
 extension ButtonMappingSection where Player == SinglePlayer {
     public init(rows: [ButtonMappingRow], controllerCaption: String? = nil, swap: (kind: ButtonSwap, action: () -> Void)?,
-                restore: @escaping () -> Void, canRestore: Bool, accent: Color, footer: Text = Self.defaultFooter) {
+                restore: @escaping () -> Void, canRestore: Bool, accent: Color? = nil, footer: Text = Self.defaultFooter) {
         self.init(rows: rows, players: [], player: .constant(.one), controllerCaption: controllerCaption, swap: swap,
                   restore: restore, canRestore: canRestore, accent: accent, footer: footer)
     }

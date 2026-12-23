@@ -1,3 +1,4 @@
+import CoreHaptics
 import Foundation
 import GameController
 import Observation
@@ -14,16 +15,34 @@ public final class ControllerMonitor {
     public var chosenIcons: ControllerFamily? {
         didSet { defaults?.set(chosenIcons?.rawValue, forKey: Self.iconsKey) }
     }
+
+    /// How far an analog trigger (`l2`/`r2`) must be pulled (0 to 1) before counting as pressed, preventing drift
+    /// phantom presses.
+    public var triggerThreshold: Float = 0.5 {
+        didSet {
+            guard watchesPresses, !isSample else { return }
+            for entry in pads { read(entry.id) }
+        }
+    }
+
     @ObservationIgnored private var defaults: UserDefaults?
     private static let iconsKey = "controllerIcons"
 
-    @ObservationIgnored private var pads: [(id: UUID, pad: GCController)] = []
+    @ObservationIgnored private var pads: [PadEntry] = []
     @ObservationIgnored private var slots = PlayerSlots(count: 0)
     @ObservationIgnored private var watchesPresses = false
     @ObservationIgnored private var listener: (owner: AnyHashable, action: (ControllerButton, ConnectedController) -> Void)?
     @ObservationIgnored private var batteryTimer: Timer?
-    @ObservationIgnored private var observers: ObserverBag?
+    @ObservationIgnored private let resources = MonitorResources()
+    @ObservationIgnored private let observers = ObserverBag()
+    @ObservationIgnored private var activeHapticEngines: [UUID: (token: UUID, engine: CHHapticEngine)] = [:]
     @ObservationIgnored private let isSample: Bool
+
+    private struct PadEntry {
+        let id: UUID
+        let pad: GCController
+        let inputs: [(button: ControllerButton, input: GCControllerButtonInput)]
+    }
 
     private struct Held: Equatable {
         var buttons: Set<ControllerButton> = []
@@ -34,7 +53,7 @@ public final class ControllerMonitor {
         isSample = false
         refresh()
         currentID = pads.first { $0.pad === GCController.current }?.id ?? pads.first?.id
-        observers = ObserverBag { [weak self] becameCurrent in
+        observers.start { [weak self] becameCurrent in
             self?.refresh()
             if becameCurrent, let id = self?.pads.first(where: { $0.pad === GCController.current })?.id { self?.currentID = id }
         }
@@ -46,6 +65,11 @@ public final class ControllerMonitor {
         controllers = sample
         currentID = sample.first?.id
         if let currentID { held[currentID] = Held(buttons: pressed, stick: leftStick) }
+    }
+
+    deinit {
+        resources.cleanupOnDeinit()
+        observers.invalidate()
     }
 
     /// An app's monitor. The chosen icons are kept in `defaults`; pass nil in a test run. A snapshot run (AppTestKit's
@@ -99,8 +123,12 @@ public final class ControllerMonitor {
         watchesPresses = true
         refresh()
         // Batteries tell nobody when they change.
-        batteryTimer = batteryTimer ?? Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+        if batteryTimer == nil {
+            let timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+                Self.onMain { self?.refreshBatteries() }
+            }
+            batteryTimer = timer
+            resources.setTimer(timer)
         }
     }
 
@@ -108,9 +136,8 @@ public final class ControllerMonitor {
         listener = nil
         guard !isSample, watchesPresses else { return }
         watchesPresses = false
-        batteryTimer?.invalidate()
         batteryTimer = nil
-        for (_, pad) in pads { pad.extendedGamepad?.valueChangedHandler = nil }
+        resources.stopAll()
         held = [:]
     }
 
@@ -142,7 +169,7 @@ public final class ControllerMonitor {
         for button in ControllerButton.allCases where new.contains(button) { listener?.action(button, controller) }
     }
 
-    // MARK: Players
+    // MARK: Players & Haptics
 
     /// Gives up to `count` controllers a player number, in the order they connect, and lights it on those that
     /// have player lights.
@@ -163,6 +190,61 @@ public final class ControllerMonitor {
         seatPlayers()
     }
 
+    /// Plays a brief rumble pulse on the controller with `id` to identify it; gracefully no-ops when unsupported.
+    public func identify(_ id: UUID) {
+        guard !isSample,
+              let pad = pads.first(where: { $0.id == id })?.pad,
+              let haptics = pad.haptics
+        else { return }
+        let locality: GCHapticsLocality = haptics.supportedLocalities.contains(.default)
+            ? .default
+            : (haptics.supportedLocalities.first ?? .default)
+        guard let engine = haptics.createEngine(withLocality: locality) else { return }
+        let events = [
+            CHHapticEvent(
+                eventType: .hapticContinuous,
+                parameters: [
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.75),
+                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.5),
+                ],
+                relativeTime: 0,
+                duration: 0.18
+            ),
+            CHHapticEvent(
+                eventType: .hapticContinuous,
+                parameters: [
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.9),
+                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.6),
+                ],
+                relativeTime: 0.26,
+                duration: 0.18
+            ),
+        ]
+        do {
+            let pattern = try CHHapticPattern(events: events, parameters: [])
+            try engine.start()
+            let player = try engine.makePlayer(with: pattern)
+            let token = UUID()
+            activeHapticEngines[id] = (token, engine)
+            engine.notifyWhenPlayersFinished { [weak self] _ in
+                Task { @MainActor in
+                    if self?.activeHapticEngines[id]?.token == token {
+                        self?.activeHapticEngines.removeValue(forKey: id)
+                    }
+                }
+                return .stopEngine
+            }
+            try player.start(atTime: CHHapticTimeImmediate)
+        } catch {
+            activeHapticEngines.removeValue(forKey: id)
+        }
+    }
+
+    /// Plays a brief rumble pulse on `controller` to identify it; gracefully no-ops when unsupported.
+    public func identify(_ controller: ConnectedController) {
+        identify(controller.id)
+    }
+
     private func seatPlayers() {
         slots.update(connected: controllers.map(\.id))
         for index in controllers.indices {
@@ -170,9 +252,9 @@ public final class ControllerMonitor {
             if controllers[index].player != player { controllers[index].player = player }
         }
         guard slots.count > 0 else { return }
-        for (id, pad) in pads {
-            let light = slots.player(of: id).flatMap { GCControllerPlayerIndex(rawValue: $0 - 1) } ?? .indexUnset
-            if pad.playerIndex != light { pad.playerIndex = light }
+        for entry in pads {
+            let light = slots.player(of: entry.id).flatMap { GCControllerPlayerIndex(rawValue: $0 - 1) } ?? .indexUnset
+            if entry.pad.playerIndex != light { entry.pad.playerIndex = light }
         }
     }
 
@@ -180,47 +262,176 @@ public final class ControllerMonitor {
 
     private func refresh() {
         // A Siri Remote or a keyboard profile isn't a pad.
-        pads = GCController.controllers().filter { $0.extendedGamepad != nil }
-            .map { pad in (pads.first { $0.pad === pad }?.id ?? UUID(), pad) }
-        let hardware = ControllerHardware.match(names: pads.map(\.pad.vendorName), in: ControllerHardware.connected())
-        let now = zip(pads, hardware).map { entry, hardware in
-            ConnectedController(name: entry.pad.vendorName, category: entry.pad.productCategory,
-                                battery: entry.pad.battery.flatMap { ControllerBattery(level: $0.batteryLevel, state: $0.batteryState) },
-                                player: slots.player(of: entry.id), hardware: hardware, id: entry.id)
+        let connectedPads = GCController.controllers().filter { $0.extendedGamepad != nil }
+        let matchedHardware = ControllerHardware.match(names: connectedPads.map(\.vendorName), in: ControllerHardware.connected())
+        let ids = connectedPads.map { pad in pads.first { $0.pad === pad }?.id ?? UUID() }
+        slots.update(connected: ids)
+
+        var nextPads: [PadEntry] = []
+        var nextControllers: [ConnectedController] = []
+        for (index, pad) in connectedPads.enumerated() {
+            let id = ids[index]
+            let hardware = matchedHardware[index]
+            let family = ControllerFamily.detect(name: pad.vendorName, category: pad.productCategory, hardware: hardware)
+            let inputs = ControllerButton.inputs(of: pad, family: family)
+            nextPads.append(PadEntry(id: id, pad: pad, inputs: inputs))
+            nextControllers.append(ConnectedController(
+                name: pad.vendorName,
+                category: pad.productCategory,
+                battery: pad.battery.flatMap { ControllerBattery(level: $0.batteryLevel, state: $0.batteryState) },
+                player: slots.player(of: id),
+                hardware: hardware,
+                id: id
+            ))
         }
-        if now != controllers { controllers = now }
-        let ids = Set(pads.map(\.id))
-        held = held.filter { ids.contains($0.key) }
-        if let currentID, !ids.contains(currentID) { self.currentID = nil }
+        pads = nextPads
+        resources.setPads(nextPads.map(\.pad))
+        if nextControllers != controllers { controllers = nextControllers }
+
+        let idSet = Set(ids)
+        if held.keys.contains(where: { !idSet.contains($0) }) {
+            held = held.filter { idSet.contains($0.key) }
+        }
+        if activeHapticEngines.keys.contains(where: { !idSet.contains($0) }) {
+            activeHapticEngines = activeHapticEngines.filter { idSet.contains($0.key) }
+        }
+        if let currentID, !idSet.contains(currentID) { self.currentID = nil }
         seatPlayers()
+
         guard watchesPresses else { return }
-        for (id, pad) in pads {
-            pad.extendedGamepad?.valueChangedHandler = { [weak self] _, _ in
-                // Called on the pad's handlerQueue, the main one unless the app changes it.
-                MainActor.assumeIsolated { self?.read(id) }
+        for entry in pads {
+            let id = entry.id
+            entry.pad.handlerQueue = .main
+            entry.pad.extendedGamepad?.valueChangedHandler = { [weak self] _, _ in
+                Self.onMain { self?.read(id) }
             }
             read(id)
         }
     }
 
-    private func read(_ id: UUID) {
-        guard let pad = pads.first(where: { $0.id == id })?.pad, let stick = pad.extendedGamepad?.leftThumbstick else { return }
-        update(id, Held(buttons: ControllerButton.pressed(on: pad),
-                        stick: ControllerButton.directions(x: stick.xAxis.value, y: stick.yAxis.value)))
-    }
-}
-
-/// Stops observing when the monitor goes away. The action gets whether a controller became the current one.
-private final class ObserverBag: @unchecked Sendable {
-    private let tokens: [NSObjectProtocol]
-
-    init(_ action: @escaping @MainActor @Sendable (Bool) -> Void) {
-        tokens = [Notification.Name.GCControllerDidConnect, .GCControllerDidDisconnect, .GCControllerDidBecomeCurrent].map { name in
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { action(name == .GCControllerDidBecomeCurrent) }
+    private func refreshBatteries() {
+        for entry in pads {
+            guard let index = controllers.firstIndex(where: { $0.id == entry.id }) else { continue }
+            let battery = entry.pad.battery.flatMap { ControllerBattery(level: $0.batteryLevel, state: $0.batteryState) }
+            if controllers[index].battery != battery {
+                controllers[index].battery = battery
             }
         }
     }
 
-    deinit { tokens.forEach(NotificationCenter.default.removeObserver) }
+    private func read(_ id: UUID) {
+        guard let entry = pads.first(where: { $0.id == id }),
+              let stick = entry.pad.extendedGamepad?.leftThumbstick
+        else { return }
+        update(id, Held(
+            buttons: ControllerButton.pressed(in: entry.inputs, triggerThreshold: triggerThreshold),
+            stick: ControllerButton.directions(x: stick.xAxis.value, y: stick.yAxis.value)
+        ))
+    }
+
+    private nonisolated static func onMain(_ work: @escaping @MainActor () -> Void) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { work() }
+        } else {
+            Task { @MainActor in work() }
+        }
+    }
+}
+
+/// Holds non-Sendable timer and pad references so `ControllerMonitor.deinit` can clean up safely under Swift 6.
+private final class MonitorResources: @unchecked Sendable {
+    private let lock = NSLock()
+    private var timer: Timer?
+    private var pads: [GCController] = []
+
+    func setTimer(_ newTimer: Timer?) {
+        lock.lock()
+        let old = timer
+        timer = newTimer
+        lock.unlock()
+        if let old, old !== newTimer { invalidateOnMain(old) }
+    }
+
+    func setPads(_ newPads: [GCController]) {
+        lock.lock()
+        let removed = pads.filter { existing in !newPads.contains(where: { $0 === existing }) }
+        pads = newPads
+        lock.unlock()
+        if !removed.isEmpty { clearHandlersOnMain(removed) }
+    }
+
+    func stopAll() {
+        lock.lock()
+        let currentTimer = timer
+        timer = nil
+        let currentPads = pads
+        lock.unlock()
+        if let currentTimer { invalidateOnMain(currentTimer) }
+        if !currentPads.isEmpty { clearHandlersOnMain(currentPads) }
+    }
+
+    func cleanupOnDeinit() {
+        lock.lock()
+        let currentTimer = timer
+        timer = nil
+        let currentPads = pads
+        pads = []
+        lock.unlock()
+        if let currentTimer { invalidateOnMain(currentTimer) }
+        if !currentPads.isEmpty { clearHandlersOnMain(currentPads) }
+    }
+
+    private func invalidateOnMain(_ timer: Timer) {
+        if Thread.isMainThread {
+            timer.invalidate()
+        } else {
+            nonisolated(unsafe) let timer = timer
+            DispatchQueue.main.async { timer.invalidate() }
+        }
+    }
+
+    private func clearHandlersOnMain(_ pads: [GCController]) {
+        if Thread.isMainThread {
+            for pad in pads { pad.extendedGamepad?.valueChangedHandler = nil }
+        } else {
+            nonisolated(unsafe) let pads = pads
+            DispatchQueue.main.async {
+                for pad in pads { pad.extendedGamepad?.valueChangedHandler = nil }
+            }
+        }
+    }
+
+    deinit { cleanupOnDeinit() }
+}
+
+/// Stops observing when the monitor goes away. The action gets whether a controller became the current one.
+private final class ObserverBag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var tokens: [NSObjectProtocol] = []
+
+    func start(_ action: @escaping @MainActor @Sendable (Bool) -> Void) {
+        invalidate()
+        let created = [Notification.Name.GCControllerDidConnect, .GCControllerDidDisconnect, .GCControllerDidBecomeCurrent].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                if Thread.isMainThread {
+                    MainActor.assumeIsolated { action(name == .GCControllerDidBecomeCurrent) }
+                } else {
+                    Task { @MainActor in action(name == .GCControllerDidBecomeCurrent) }
+                }
+            }
+        }
+        lock.lock()
+        tokens = created
+        lock.unlock()
+    }
+
+    func invalidate() {
+        lock.lock()
+        let current = tokens
+        tokens = []
+        lock.unlock()
+        current.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    deinit { invalidate() }
 }

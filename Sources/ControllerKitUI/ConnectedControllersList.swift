@@ -5,11 +5,15 @@ import SwiftUI
 /// A row lights up while its controller is used, to tell two of the same model apart. For a Form's section.
 public struct ConnectedControllersList: View {
     private let monitor: ControllerMonitor
-    private let accent: Color
+    private let accent: Color?
 
-    public init(_ monitor: ControllerMonitor, accent: Color) {
+    public init(_ monitor: ControllerMonitor, accent: Color? = nil) {
         self.monitor = monitor
         self.accent = accent
+    }
+
+    private var activeStyle: AnyShapeStyle {
+        accent.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint)
     }
 
     public var body: some View {
@@ -27,7 +31,7 @@ public struct ConnectedControllersList: View {
                     Text(verbatim: controller.name ?? controller.family.title)
                 } icon: {
                     ControllerPicture(controller.family)
-                        .foregroundStyle(isUsed(controller) ? AnyShapeStyle(accent) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(isUsed(controller) ? activeStyle : AnyShapeStyle(.secondary))
                 }
             }
         }

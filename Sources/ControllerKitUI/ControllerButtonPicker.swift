@@ -12,6 +12,7 @@ public struct ControllerButtonPicker: View {
     @Binding private var selection: ControllerButton?
     @Binding private var isListening: Bool
     @State private var owner = UUID()
+    @State private var escapeMonitor = LocalKeyMonitor()
 
     /// - Parameters:
     ///   - title: what the button is for, read by VoiceOver.
@@ -47,16 +48,33 @@ public struct ControllerButtonPicker: View {
         .menuStyle(.button)
         .fixedSize()
         .accessibilityLabel(Text(verbatim: title))
+        .onChange(of: monitor.hasController, initial: true) { _, hasController in
+            if !hasController, isListening { isListening = false }
+        }
         .onChange(of: isListening, initial: true) { _, listens in
-            guard listens else { return monitor.stopListening(owner) }
+            guard listens, monitor.hasController else {
+                escapeMonitor.stop()
+                monitor.stopListening(owner)
+                if listens, !monitor.hasController { isListening = false }
+                return
+            }
             monitor.listen(owner) { button in
                 // Not one the app can assign (Home, often): keep waiting.
                 guard choices.contains(button) else { return }
                 selection = button
                 isListening = false
             }
+            escapeMonitor.start { keyCode in
+                guard keyCode == 53 else { return false }
+                isListening = false
+                return true
+            }
         }
-        .onDisappear { monitor.stopListening(owner) }
+        .onDisappear {
+            escapeMonitor.stop()
+            monitor.stopListening(owner)
+            if isListening { isListening = false }
+        }
     }
 
     @ViewBuilder private var label: some View {
@@ -71,8 +89,18 @@ public struct ControllerButtonPicker: View {
         }
     }
 
+    private var menuSelection: Binding<ControllerButton?> {
+        Binding(
+            get: { selection },
+            set: { newValue in
+                selection = newValue
+                isListening = false
+            }
+        )
+    }
+
     private var items: some View {
-        Picker(selection: $selection) {
+        Picker(selection: menuSelection) {
             ForEach(choices) { button in
                 ControllerButtonLabel(button, on: monitor.iconFamily).tag(ControllerButton?.some(button))
             }

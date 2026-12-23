@@ -13,8 +13,12 @@ jobs:
       - name: Swift version
         run: swift --version
       - name: Check the scripts
-        run: for f in tools/*.sh; do zsh -n "$f"; done
+        run: |
+          for f in tools/*.sh; do zsh -n "$f"; done
+          python3 -m py_compile tools/import-sdl-names.py
       - name: Build
         run: swift build
+      - name: Build (release)
+        run: swift build -c release
       - name: Tests
         run: swift test

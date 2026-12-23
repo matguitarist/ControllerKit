@@ -13,13 +13,32 @@ public enum ControllerFamily: String, Sendable, Codable, CaseIterable, Hashable,
 
     public var id: String { rawValue }
 
-    /// Guessed from what the controller calls itself (GCController's vendorName and productCategory).
-    /// Anything unknown gets Xbox's buttons, the layout most pads copy.
-    public static func detect(name: String?, category: String? = nil) -> ControllerFamily {
-        let text = [name, category].compactMap { $0?.lowercased() }.joined(separator: " ")
+    /// Guessed from what the controller calls itself (GCController's vendorName and productCategory) and its USB or
+    /// Bluetooth IDs when available. Anything unknown gets Xbox's buttons, the layout most pads copy.
+    public static func detect(name: String?, category: String? = nil, hardware: ControllerHardware? = nil) -> ControllerFamily {
+        let text = [name, category, hardware?.productName].compactMap { $0?.lowercased() }.joined(separator: " ")
         func has(_ words: String...) -> Bool { words.contains { text.contains($0) } }
-        // 8BitDo first: their pads also call themselves "Pro Controller" or "Xbox", depending on their mode.
-        if has("8bitdo") { return .eightBitDo }
+        if let hardware {
+            let key = UInt32(hardware.vendorID) << 16 | UInt32(hardware.productID)
+            switch hardware.vendorID {
+            case 0x054c:
+                if SDLNames.known[key]?.kind == .ps5 || has("dualsense", "ps5") { return .playStation5 }
+                return .playStation
+            case 0x057e:
+                return .nintendo
+            case 0x045e:
+                return .xbox
+            case 0x2dc8:
+                // 8BitDo's Xbox-edition pads use Xbox's A/B/X/Y layout rather than Nintendo's.
+                return has("xbox") ? .xbox : .eightBitDo
+            case 0x18d1 where hardware.productID == 0x9400:
+                return .stadia
+            default:
+                break
+            }
+        }
+        // 8BitDo first: their Switch/standard pads also call themselves "Pro Controller", while Xbox-edition pads use Xbox layout.
+        if has("8bitdo") { return has("xbox") ? .xbox : .eightBitDo }
         if has("stadia") { return .stadia }
         if has("dualsense", "ps5") { return .playStation5 }
         if has("dualshock", "playstation", "ps4", "ps3", "sony") { return .playStation }

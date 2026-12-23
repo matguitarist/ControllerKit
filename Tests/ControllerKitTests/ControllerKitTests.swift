@@ -16,7 +16,11 @@ struct ControllerFamilyTests {
         ("Pro Controller", .nintendo),
         ("Joy-Con (L/R)", .nintendo),
         ("8BitDo Pro 2", .eightBitDo),
-        ("8BitDo Ultimate Wireless / Pro 2 Wired Controller for Xbox", .eightBitDo),
+        ("8BitDo SN30 Pro", .eightBitDo),
+        ("8BitDo Ultimate Wireless Controller", .eightBitDo),
+        ("8BitDo Ultimate Wireless / Pro 2 Wired Controller for Xbox", .xbox),
+        ("8BitDo Pro 2 Wired Controller for Xbox", .xbox),
+        ("8BitDo Ultimate 2C Wireless Controller for Xbox", .xbox),
         ("Stadia Controller rev. A", .stadia),
     ])
     func detectsFromTheName(name: String, family: ControllerFamily) {
@@ -27,6 +31,21 @@ struct ControllerFamilyTests {
         #expect(ControllerFamily.detect(name: "Controller", category: "DualShock 4") == .playStation)
         #expect(ControllerFamily.detect(name: nil, category: "Switch Pro Controller") == .nintendo)
         #expect(ControllerFamily.detect(name: nil) == .xbox)
+    }
+
+    @Test func detectsFromHardwareVIDPID() {
+        #expect(ControllerFamily.detect(name: nil, hardware: ControllerHardware(vendorID: 0x054c, productID: 0x09cc)) == .playStation)
+        #expect(ControllerFamily.detect(name: nil, hardware: ControllerHardware(vendorID: 0x054c, productID: 0x0ce6)) == .playStation5)
+        #expect(ControllerFamily.detect(name: nil, hardware: ControllerHardware(vendorID: 0x054c, productID: 0x0df2)) == .playStation5)
+        #expect(ControllerFamily.detect(name: nil, hardware: ControllerHardware(vendorID: 0x054c, productID: 0x1234)) == .playStation)
+        #expect(ControllerFamily.detect(name: nil, hardware: ControllerHardware(vendorID: 0x057e, productID: 0x2009)) == .nintendo)
+        #expect(ControllerFamily.detect(name: nil, hardware: ControllerHardware(vendorID: 0x045e, productID: 0x0b13)) == .xbox)
+        #expect(ControllerFamily.detect(name: nil, hardware: ControllerHardware(vendorID: 0x2dc8, productID: 0x6006)) == .eightBitDo)
+        #expect(ControllerFamily.detect(
+            name: nil,
+            hardware: ControllerHardware(vendorID: 0x2dc8, productID: 0x2002, productName: "8BitDo Pro 2 Wired Controller for Xbox")
+        ) == .xbox)
+        #expect(ConnectedController(name: nil, hardware: ControllerHardware(vendorID: 0x057e, productID: 0x2009)).family == .nintendo)
     }
 }
 
@@ -111,6 +130,21 @@ struct ControllerIconsTests {
         #expect(image.size == NSSize(width: 18, height: 18))
         #expect(IconCache.shared.image(.home, .xbox, 18) == nil)
     }
+
+    @MainActor @Test func iconsRespectDisplayScale() throws {
+        let oneX = try #require(IconCache.shared.image(.l1, .xbox, 18, scale: 1))
+        let twoX = try #require(IconCache.shared.image(.l1, .xbox, 18, scale: 2))
+        #expect(oneX.size == NSSize(width: 18, height: 18))
+        #expect(twoX.size == NSSize(width: 18, height: 18))
+        #expect(oneX.cgImage(forProposedRect: nil, context: nil, hints: nil)?.width == 18)
+        #expect(twoX.cgImage(forProposedRect: nil, context: nil, hints: nil)?.width == 36)
+
+        let pad1x = try #require(IconCache.shared.controller(.playStation, 16, scale: 1))
+        let pad2x = try #require(IconCache.shared.controller(.playStation, 16, scale: 2))
+        #expect(pad1x.size == pad2x.size)
+        #expect(pad1x.cgImage(forProposedRect: nil, context: nil, hints: nil)?.height == 16)
+        #expect(pad2x.cgImage(forProposedRect: nil, context: nil, hints: nil)?.height == 32)
+    }
 }
 
 struct GamepadButtonTests {
@@ -128,6 +162,18 @@ struct GamepadButtonTests {
         #expect(ControllerButton.face(symbol: "a.circle", place: .bottom, on: .xbox) == .bottom)
         #expect(ControllerButton.face(symbol: "xmark.circle", place: .bottom, on: .playStation) == .bottom)
     }
+
+    @Test func analogTriggerRequiresThreshold() {
+        #expect(!ControllerButton.isInputPressed(.l2, value: 0.1, isPressed: true))
+        #expect(!ControllerButton.isInputPressed(.r2, value: 0.49, isPressed: true))
+        #expect(ControllerButton.isInputPressed(.l2, value: 0.5, isPressed: true))
+        #expect(ControllerButton.isInputPressed(.r2, value: 1.0, isPressed: true))
+        #expect(!ControllerButton.isInputPressed(.l2, value: 0.24, isPressed: true, triggerThreshold: 0.25))
+        #expect(ControllerButton.isInputPressed(.l2, value: 0.25, isPressed: true, triggerThreshold: 0.25))
+        #expect(!ControllerButton.isInputPressed(.r2, value: 0.0, isPressed: true, triggerThreshold: 0.0))
+        #expect(ControllerButton.isInputPressed(.bottom, value: 0.0, isPressed: true))
+        #expect(!ControllerButton.isInputPressed(.bottom, value: 1.0, isPressed: false))
+    }
 }
 
 struct ControllerMonitorTests {
@@ -143,6 +189,17 @@ struct ControllerMonitorTests {
         #expect(monitor.current?.family == .nintendo)
         #expect(monitor.controllers.count == 2)
         #expect(ControllerMonitor(sample: []).current == nil)
+    }
+
+    @MainActor @Test func triggerThresholdAndIdentifyNoOpSafely() {
+        let pad = ConnectedController(name: "Xbox Wireless Controller")
+        let monitor = ControllerMonitor(sample: [pad])
+        #expect(monitor.triggerThreshold == 0.5)
+        monitor.triggerThreshold = 0.25
+        #expect(monitor.triggerThreshold == 0.25)
+        monitor.identify(pad.id)
+        monitor.identify(UUID())
+        monitor.identify(pad)
     }
 }
 
@@ -172,6 +229,19 @@ struct TranslationTests {
             let value = (french?["stringUnit"] as? [String: Any])?["value"] as? String ?? ""
             #expect(!value.isEmpty && (value != key || same.contains(key)), "no French for: \(key)")
         }
+    }
+
+    @Test func frenchTranslationsMatchGenderAndKeyCapturePrompt() throws {
+        let uiCatalogURL = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/ControllerKitUI/Resources/Localizable.xcstrings")
+        let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: uiCatalogURL)) as? [String: Any]
+        let strings = try #require(catalog?["strings"] as? [String: [String: Any]])
+        func frenchValue(_ key: String) -> String? {
+            ((strings[key]?["localizations"] as? [String: Any])?["fr"] as? [String: Any])
+                .flatMap { ($0["stringUnit"] as? [String: Any])?["value"] as? String }
+        }
+        #expect(frenchValue("Not set") == "Non défini")
+        #expect(frenchValue("Press a key…") == "Appuyez sur une touche…")
     }
 }
 
@@ -314,7 +384,7 @@ struct SeveralControllersTests {
         }
     }
 
-    @Test func keysShowTheMacsSymbols() {
+    @MainActor @Test func keysShowTheMacsSymbols() {
         #expect(KeyCap.label(for: "Left GUI") == "⌘" && KeyCap.label(for: "F5") == "F5" && KeyCap.label(for: "Keypad 7") == "7")
     }
 }

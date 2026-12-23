@@ -42,6 +42,16 @@
         }
       }
     },
+    "Clear": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer"
+          }
+        }
+      }
+    },
     "Button icons": {
       "localizations": {
         "fr": {
@@ -127,7 +137,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune"
+            "value": "Non défini"
           }
         }
       }
@@ -158,6 +168,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Appuyez sur un bouton…"
+          }
+        }
+      }
+    },
+    "Press a key…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuyez sur une touche…"
           }
         }
       }
