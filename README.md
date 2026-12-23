@@ -58,7 +58,7 @@ macOS 14 or later.
 SwiftPM (`Package.swift`):
 
 ```swift
-.package(url: "https://github.com/matguitarist/ControllerKit", from: "0.8.0"),
+.package(url: "https://github.com/matguitarist/ControllerKit", from: "0.9.0"),
 // core target (no SwiftUI):
 .product(name: "ControllerKit", package: "ControllerKit"),
 // app target (SwiftUI):
